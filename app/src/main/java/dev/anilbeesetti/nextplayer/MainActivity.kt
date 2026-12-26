@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -208,9 +209,38 @@ class MainActivity : FragmentActivity() {
                     val listener = Consumer<Boolean> { enabled ->
                         isWindowBlurEnabled = enabled
                     }
-                    runCatching { windowManager.addCrossWindowBlurEnabledListener(listener) }
+                    val decorView = window.decorView
+                    var registered = false
+                    fun register() {
+                        if (!registered) {
+                            registered = runCatching {
+                                windowManager.addCrossWindowBlurEnabledListener(listener)
+                                isWindowBlurEnabled = runCatching {
+                                    windowManager.isCrossWindowBlurEnabled
+                                }.getOrDefault(false)
+                                true
+                            }.getOrDefault(false)
+                        }
+                    }
+                    fun unregister() {
+                        if (registered) {
+                            runCatching {
+                                windowManager.removeCrossWindowBlurEnabledListener(listener)
+                            }
+                            registered = false
+                        }
+                    }
+                    val attachListener = object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) = register()
+                        override fun onViewDetachedFromWindow(v: View) = unregister()
+                    }
+                    if (decorView.isAttachedToWindow) {
+                        register()
+                    }
+                    decorView.addOnAttachStateChangeListener(attachListener)
                     onDispose {
-                        runCatching { windowManager.removeCrossWindowBlurEnabledListener(listener) }
+                        decorView.removeOnAttachStateChangeListener(attachListener)
+                        unregister()
                     }
                 } else {
                     isWindowBlurEnabled = false
@@ -222,31 +252,72 @@ class MainActivity : FragmentActivity() {
                 useFrostedGlass,
                 isWindowBlurEnabled,
                 glassBlurIntensity,
+                shouldUseDarkTheme,
                 density,
             ) {
                 if (useFrostedGlass) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-                    window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val targetDp = (
                             glassBlurIntensity.coerceIn(
                                 0f,
                                 1f,
-                            ) * 64f
+                            ) * 56f
                             ).dp
                         val radiusPx = with(density) { targetDp.roundToPx() }.coerceIn(
                             0,
-                            140,
+                            150,
                         )
-                        runCatching {
-                            window.setBackgroundBlurRadius(if (isWindowBlurEnabled) radiusPx else 0)
+                        val activeRadius = if (isWindowBlurEnabled) radiusPx else 0
+                        if (activeRadius > 0) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                         }
+                        // BackgroundBlurDrawable skips drawing when drawable alpha is 0.
+                        val bgAlpha = if (activeRadius > 0) 14 else 1
+                        val bgColor = if (shouldUseDarkTheme) {
+                            Color.argb(
+                                bgAlpha,
+                                0x0F,
+                                0x14,
+                                0x1A,
+                            )
+                        } else {
+                            Color.argb(
+                                bgAlpha,
+                                0xF4,
+                                0xF7,
+                                0xFC,
+                            )
+                        }
+                        window.setBackgroundDrawable(ColorDrawable(bgColor))
+                        runCatching {
+                            window.setBackgroundBlurRadius(activeRadius)
+                            window.attributes = window.attributes.apply {
+                                blurBehindRadius = activeRadius
+                            }
+                        }
+                    } else {
+                        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                     }
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        runCatching { window.setBackgroundBlurRadius(0) }
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        runCatching {
+                            window.setBackgroundBlurRadius(0)
+                            window.attributes = window.attributes.apply {
+                                blurBehindRadius = 0
+                            }
+                        }
                     }
+                    val opaqueColor = if (shouldUseDarkTheme) {
+                        0xFF141318.toInt()
+                    } else {
+                        0xFFF5F5F7.toInt()
+                    }
+                    window.setBackgroundDrawable(ColorDrawable(opaqueColor))
                 }
             }
 
@@ -282,6 +353,7 @@ class MainActivity : FragmentActivity() {
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
                         },
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             FrostedWallpaperBackdrop()
@@ -522,6 +594,7 @@ fun NavigationLayout(
                 }
             },
             containerColor = frostedScaffoldContainerColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             contentWindowInsets = WindowInsets(0.dp),
             content = {
                 Box(

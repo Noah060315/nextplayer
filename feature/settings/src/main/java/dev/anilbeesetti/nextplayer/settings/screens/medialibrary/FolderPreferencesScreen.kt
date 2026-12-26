@@ -35,6 +35,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.plus
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
 fun FolderPreferencesScreen(viewModel: FolderPreferencesViewModel) {
@@ -76,7 +77,8 @@ private fun FolderPreferencesScreenContent(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         when (state.foldersDataState) {
             is DataState.Loading -> {

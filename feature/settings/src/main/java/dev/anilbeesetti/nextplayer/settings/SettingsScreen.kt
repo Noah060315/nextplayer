@@ -80,13 +80,15 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
             )
         },
         containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
                 .verticalScroll(state = rememberScrollState())
                 .restorableFocusGroup(state = focusState)
-                .padding(paddingValues = innerPadding)
+                .padding(bottom = innerPadding.calculateBottomPadding())
                 .padding(horizontal = 16.dp)
                 .padding(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),

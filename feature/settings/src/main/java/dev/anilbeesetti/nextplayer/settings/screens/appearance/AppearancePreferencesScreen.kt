@@ -36,8 +36,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
-import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.core.ui.theme.supportsDynamicTheming
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
 import dev.anilbeesetti.nextplayer.settings.extensions.name
@@ -63,7 +63,6 @@ private fun AppearancePreferencesScreenContent(
     onAction: (AppearancePreferencesEvent) -> Unit,
 ) {
     val listFocusRequester = rememberTvListFocusRequester()
-    val glass = LocalFrostedGlass.current
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
         topBar = {
@@ -84,18 +83,16 @@ private fun AppearancePreferencesScreenContent(
                 },
             )
         },
-        containerColor = if (glass.isEnabled) {
-            androidx.compose.ui.graphics.Color.Transparent
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
                 .verticalScroll(state = rememberScrollState())
                 .tvListFocus(focusRequester = listFocusRequester)
-                .padding(paddingValues = innerPadding)
+                .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
                 .padding(horizontal = 16.dp),
         ) {
             ListSectionTitle(text = stringResource(id = R.string.appearance_name))

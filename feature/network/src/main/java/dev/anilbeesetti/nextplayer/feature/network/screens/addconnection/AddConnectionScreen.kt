@@ -58,6 +58,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 /**
  * Default path per protocol: SMB starts with an empty share name and also accepts `/` to browse
@@ -237,15 +238,17 @@ internal fun AddConnectionScreenContent(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
                 .consumeWindowInsets(padding)
                 .imePadding()
                 .verticalScroll(state = rememberScrollState())
-                .padding(paddingValues = padding)
+                .padding(bottom = padding.calculateBottomPadding())
                 .padding(
                     horizontal = 20.dp,
                     vertical = 12.dp,

@@ -41,6 +41,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.more.components.HistoryEmptyState
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircularProgressBar
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.VideoListItem
@@ -167,7 +169,8 @@ internal fun HistoryScreenContent(state: HistoryUiState, onAction: (HistoryActio
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
         Box(
             modifier = Modifier
@@ -179,7 +182,13 @@ internal fun HistoryScreenContent(state: HistoryUiState, onAction: (HistoryActio
                         topEnd = 24.dp,
                     ),
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(
+                    if (LocalFrostedGlass.current.isEnabled) {
+                        LocalFrostedGlass.current.containerGlass
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                ),
         ) {
             if (state.preferences.isHistoryPaused) {
                 HistoryEmptyState(

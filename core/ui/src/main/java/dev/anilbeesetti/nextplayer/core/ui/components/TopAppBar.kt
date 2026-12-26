@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,6 +25,14 @@ fun NextTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
         containerColor = frostedScaffoldContainerColor(),
+        scrolledContainerColor = if (LocalFrostedGlass.current.isEnabled) {
+            LocalFrostedGlass.current.topBarGlass
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ),
 ) {
     TopAppBar(
@@ -46,6 +55,14 @@ fun NextTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(
         containerColor = frostedScaffoldContainerColor(),
+        scrolledContainerColor = if (LocalFrostedGlass.current.isEnabled) {
+            LocalFrostedGlass.current.topBarGlass
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ),
 ) {
     NextTopAppBar(

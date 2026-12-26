@@ -28,12 +28,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -54,11 +60,15 @@ data class FrostedGlassPalette(
     val containerGlass: Color = Color.Transparent,
     val cardGlass: Color = Color.Transparent,
     val strongGlass: Color = Color.Transparent,
+    val chromeGlass: Color = Color.Transparent,
+    val topBarGlass: Color = Color.Transparent,
+    val modalGlass: Color = Color.Transparent,
     val sheenTopLeft: Color = Color.Transparent,
     val sheenBottomRight: Color = Color.Transparent,
     val borderHighlight: Color = Color.Transparent,
     val borderSecondary: Color = Color.Transparent,
     val wallpaperAccent: Color = Color.Transparent,
+    val frostGrainAlpha: Float = 0f,
 ) {
     companion object {
         val Disabled = FrostedGlassPalette()
@@ -74,14 +84,41 @@ private data class ExtractedWallpaperPalette(
     val tertiary: Color? = null,
 )
 
+private val cachedFrostGrainBitmap: ImageBitmap by lazy {
+    val size = 64
+    val pixels = IntArray(size * size)
+    var seed = 0x5EED1234
+    for (i in pixels.indices) {
+        seed = seed * 1664525 + 1013904223
+        val v = (seed ushr 24) and 0xFF
+        val alpha = 255
+        pixels[i] = (alpha shl 24) or (v shl 16) or (v shl 8) or v
+    }
+    android.graphics.Bitmap.createBitmap(
+        pixels,
+        size,
+        size,
+        android.graphics.Bitmap.Config.ARGB_8888,
+    ).asImageBitmap()
+}
+
+private fun rememberFrostGrainBrush(): ShaderBrush = ShaderBrush(
+    ImageShader(
+        image = cachedFrostGrainBitmap,
+        tileModeX = TileMode.Repeated,
+        tileModeY = TileMode.Repeated,
+    ),
+)
+
 /**
  * Tracks the device's system wallpaper colors in real time via
  * [WallpaperManager.OnColorsChangedListener] (API 27+) and [Intent.ACTION_WALLPAPER_CHANGED]
- * broadcasts, automatically blending clear frosted glass surfaces with the live wallpaper.
+ * broadcasts, automatically blending clear frosted glass surfaces with the live wallpaper and
+ * active [MaterialTheme.colorScheme].
  *
- * - [transparency]: 0f (more frosted/opaque) .. 1f (ultra-clear transparent glass)
- * - [blurIntensity]: 0f (crisp/unblurred) .. 1f (deep frost haze & hardware window blur)
- * - [glassLook]: 0f (subtle flat tint) .. 1f (pronounced liquid/clear glass specular rim & sheen)
+ * - [transparency]: 0f (milky frosted) .. 1f (ultra-clear transparent glass)
+ * - [blurIntensity]: 0f (crisp/unblurred) .. 1f (deep frost haze, grain & hardware window blur)
+ * - [glassLook]: 0f (subtle flat tint) .. 1f (pronounced specular sheen & refractive glass rim)
  */
 @Composable
 fun rememberWallpaperFrostedGlass(
@@ -193,111 +230,127 @@ fun rememberWallpaperFrostedGlass(
     val wallSecondary = extracted.secondary ?: colorScheme.secondary
     val wallTertiary = extracted.tertiary ?: colorScheme.tertiary
 
-    val tintMix = (0.10f + 0.24f * clampedLook).coerceIn(
-        0.08f,
-        0.36f,
+    val tintMix = (0.08f + 0.22f * clampedLook).coerceIn(
+        0.06f,
+        0.34f,
     )
-    val clearSurfaceBase = if (darkTheme) {
-        lerp(
-            start = Color(0xFF101418),
-            stop = wallPrimary,
-            fraction = tintMix,
-        )
-    } else {
-        lerp(
-            start = Color(0xFFFAFCFF),
-            stop = wallPrimary,
-            fraction = tintMix * 0.65f,
-        )
-    }
-
-    val cardBase = if (darkTheme) {
-        lerp(
-            start = Color(0xFF1A2026),
-            stop = wallPrimary,
-            fraction = tintMix * 0.75f,
-        )
-    } else {
-        lerp(
-            start = Color.White,
-            stop = wallPrimary,
-            fraction = tintMix * 0.45f,
-        )
-    }
-
+    val clearSurfaceBase = lerp(
+        start = colorScheme.surface,
+        stop = wallPrimary,
+        fraction = if (darkTheme) tintMix else tintMix * 0.55f,
+    )
+    val cardBase = lerp(
+        start = if (darkTheme) colorScheme.surfaceContainerLow else Color.White,
+        stop = wallPrimary,
+        fraction = if (darkTheme) tintMix * 0.65f else tintMix * 0.30f,
+    )
     val strongBase = lerp(
         start = colorScheme.surfaceContainerHigh,
         stop = wallPrimary,
-        fraction = tintMix * 0.7f,
+        fraction = if (darkTheme) tintMix * 0.55f else tintMix * 0.32f,
+    )
+    val chromeBase = lerp(
+        start = colorScheme.surfaceContainer,
+        stop = wallPrimary,
+        fraction = if (darkTheme) tintMix * 0.50f else tintMix * 0.28f,
     )
 
-    // Keep backdrop light & clear so the blurred live wallpaper shines directly through.
-    val baseBackdropAlpha = if (isWindowBlurActive) {
-        0.08f + (0.44f * opacityScale) + (0.12f * clampedIntensity)
+    // Keep contrast floors safe for Light Theme over dark wallpapers and Dark over bright ones.
+    val backdropFloor = if (darkTheme) {
+        if (isWindowBlurActive) 0.14f else 0.26f
     } else {
-        0.18f + (0.48f * opacityScale) + (0.14f * clampedIntensity)
-    }.coerceIn(
-        0.06f,
+        if (isWindowBlurActive) 0.44f else 0.58f
+    }
+    val backdropRange = if (isWindowBlurActive) 0.48f else 0.50f
+    val baseBackdropAlpha = (
+        backdropFloor + (backdropRange * opacityScale) + (0.14f * clampedIntensity)
+        ).coerceIn(
+        backdropFloor,
+        0.88f,
+    )
+
+    // Whisper-thin container pane so cards float over the frosted backdrop across all screens.
+    val containerAlpha = (0.03f + 0.20f * opacityScale + 0.06f * clampedIntensity).coerceIn(
+        0.02f,
+        0.36f,
+    )
+
+    val cardFloor = if (darkTheme) 0.22f else 0.48f
+    val cardAlpha = (cardFloor + 0.44f * opacityScale + 0.10f * clampedIntensity).coerceIn(
+        cardFloor,
         0.84f,
     )
 
-    // Keep container pane whisper-thin so cards float cleanly over the clear frosted backdrop.
-    val containerAlpha = (0.04f + 0.22f * opacityScale + 0.06f * clampedIntensity)
-        .coerceIn(
-            0.02f,
-            0.40f,
-        )
+    val strongFloor = if (darkTheme) 0.42f else 0.62f
+    val strongAlpha = (strongFloor + 0.38f * opacityScale + 0.08f * clampedIntensity).coerceIn(
+        strongFloor,
+        0.92f,
+    )
 
-    val cardAlpha = (0.14f + 0.44f * opacityScale + 0.08f * clampedIntensity)
-        .coerceIn(
-            0.10f,
-            0.78f,
-        )
+    // Chrome overlays (floating bottom nav, nav rail, selection actions) stay readable even at
+    // 100% transparency so scrolling titles never collide visually with controls.
+    val chromeAlpha = (0.64f + 0.24f * opacityScale + 0.06f * clampedIntensity).coerceIn(
+        0.62f,
+        0.92f,
+    )
+    val topBarAlpha = (
+        (if (darkTheme) 0.52f else 0.72f) + 0.26f * opacityScale + 0.08f * clampedIntensity
+        ).coerceIn(
+        if (darkTheme) 0.50f else 0.70f,
+        0.94f,
+    )
+    // Modal sheets & dialogs keep strong opacity so underlying titles never bleed harshly.
+    val modalAlpha = (0.86f + 0.09f * opacityScale + 0.03f * clampedIntensity).coerceIn(
+        0.84f,
+        0.96f,
+    )
 
-    val strongAlpha = (0.28f + 0.46f * opacityScale + 0.10f * clampedIntensity)
-        .coerceIn(
-            0.24f,
-            0.88f,
-        )
+    val frostGrainAlpha = (0.015f + 0.04f * clampedIntensity + 0.012f * clampedLook).coerceIn(
+        0.012f,
+        0.068f,
+    )
 
     val targetBackdropOverlay = clearSurfaceBase.copy(alpha = baseBackdropAlpha)
     val targetGradientStart = lerp(
         start = Color.White,
         stop = wallSecondary,
-        fraction = 0.55f,
+        fraction = 0.52f,
     ).copy(
-        alpha = (0.05f + 0.18f * clampedLook + 0.08f * clampedIntensity).coerceIn(
+        alpha = (0.05f + 0.20f * clampedLook + 0.09f * clampedIntensity).coerceIn(
             0.03f,
-            0.34f,
+            0.36f,
         ),
     )
     val targetGradientEnd = lerp(
         start = clearSurfaceBase,
         stop = wallTertiary,
-        fraction = 0.65f,
+        fraction = 0.60f,
     ).copy(
-        alpha = (0.06f + 0.16f * clampedLook + 0.08f * clampedIntensity).coerceIn(
+        alpha = (0.06f + 0.18f * clampedLook + 0.08f * clampedIntensity).coerceIn(
             0.03f,
-            0.32f,
+            0.34f,
         ),
     )
 
     val targetContainerGlass = clearSurfaceBase.copy(alpha = containerAlpha)
     val targetCardGlass = cardBase.copy(alpha = cardAlpha)
     val targetStrongGlass = strongBase.copy(alpha = strongAlpha)
+    val targetChromeGlass = chromeBase.copy(alpha = chromeAlpha)
+    val targetTopBarGlass = chromeBase.copy(alpha = topBarAlpha)
+    val targetModalGlass = strongBase.copy(alpha = modalAlpha)
 
     // Clear optical glass specular sheen & refractive edge highlight driven by glassLook.
     val targetSheenTopLeft = Color.White.copy(
-        alpha = (if (darkTheme) 0.04f + 0.22f * clampedLook else 0.14f + 0.36f * clampedLook)
+        alpha = (if (darkTheme) 0.05f + 0.24f * clampedLook else 0.18f + 0.36f * clampedLook)
             .coerceIn(
                 0f,
-                0.55f,
+                0.56f,
             ),
     )
     val targetSheenBottomRight = wallPrimary.copy(
-        alpha = (0.03f + 0.14f * clampedLook).coerceIn(
+        alpha = (0.03f + 0.16f * clampedLook).coerceIn(
             0f,
-            0.22f,
+            0.24f,
         ),
     )
     val targetBorderHighlight = lerp(
@@ -305,10 +358,10 @@ fun rememberWallpaperFrostedGlass(
         stop = wallPrimary,
         fraction = 0.15f,
     ).copy(
-        alpha = (if (darkTheme) 0.12f + 0.38f * clampedLook else 0.30f + 0.55f * clampedLook)
+        alpha = (if (darkTheme) 0.16f + 0.44f * clampedLook else 0.34f + 0.52f * clampedLook)
             .coerceIn(
-                0.08f,
-                0.88f,
+                0.10f,
+                0.90f,
             ),
     )
     val targetBorderSecondary = lerp(
@@ -316,14 +369,14 @@ fun rememberWallpaperFrostedGlass(
         stop = wallSecondary,
         fraction = 0.45f,
     ).copy(
-        alpha = (if (darkTheme) 0.05f + 0.16f * clampedLook else 0.10f + 0.24f * clampedLook)
+        alpha = (if (darkTheme) 0.06f + 0.18f * clampedLook else 0.12f + 0.24f * clampedLook)
             .coerceIn(
                 0.04f,
-                0.38f,
+                0.42f,
             ),
     )
 
-    val animSpec = tween<Color>(durationMillis = 280)
+    val animSpec = tween<Color>(durationMillis = 220)
     val backdropOverlay by animateColorAsState(
         targetBackdropOverlay,
         animSpec,
@@ -353,6 +406,21 @@ fun rememberWallpaperFrostedGlass(
         targetStrongGlass,
         animSpec,
         label = "glass_strong",
+    )
+    val chromeGlass by animateColorAsState(
+        targetChromeGlass,
+        animSpec,
+        label = "glass_chrome",
+    )
+    val topBarGlass by animateColorAsState(
+        targetTopBarGlass,
+        animSpec,
+        label = "glass_topbar",
+    )
+    val modalGlass by animateColorAsState(
+        targetModalGlass,
+        animSpec,
+        label = "glass_modal",
     )
     val sheenTopLeft by animateColorAsState(
         targetSheenTopLeft,
@@ -392,11 +460,15 @@ fun rememberWallpaperFrostedGlass(
         containerGlass = containerGlass,
         cardGlass = cardGlass,
         strongGlass = strongGlass,
+        chromeGlass = chromeGlass,
+        topBarGlass = topBarGlass,
+        modalGlass = modalGlass,
         sheenTopLeft = sheenTopLeft,
         sheenBottomRight = sheenBottomRight,
         borderHighlight = borderHighlight,
         borderSecondary = borderSecondary,
         wallpaperAccent = accent,
+        frostGrainAlpha = frostGrainAlpha,
     )
 }
 
@@ -412,7 +484,8 @@ private fun WallpaperColors?.toExtractedPalette(): ExtractedWallpaperPalette {
 }
 
 /**
- * Lightweight single-pass clear frosted glass glaze rendered over the live system wallpaper window.
+ * Lightweight single-pass frosted glass glaze + subtle micro-grain rendered over the live system
+ * wallpaper window so frost remains tangible even when hardware cross-window blur is disabled.
  */
 @Composable
 fun FrostedWallpaperBackdrop(
@@ -420,6 +493,7 @@ fun FrostedWallpaperBackdrop(
     palette: FrostedGlassPalette = LocalFrostedGlass.current,
 ) {
     if (!palette.isEnabled) return
+    val grainBrush = remember { rememberFrostGrainBrush() }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -439,32 +513,76 @@ fun FrostedWallpaperBackdrop(
                         ),
                     ),
                 )
+                if (palette.frostGrainAlpha > 0f) {
+                    drawRect(
+                        brush = grainBrush,
+                        alpha = palette.frostGrainAlpha,
+                    )
+                }
             },
     )
 }
 
 /**
- * Renders a clear optical glass panel with translucent wallpaper-tinted fill, subtle diagonal
- * specular light sheen, and a crisp refractive rim border.
+ * Renders a clear optical glass panel with translucent wallpaper-tinted fill, subtle top bevel
+ * highlight, diagonal specular light sheen, optional frost micro-grain, and crisp rim border.
  */
 fun Modifier.frostedGlassSurface(
     shape: Shape,
     palette: FrostedGlassPalette,
     strong: Boolean = false,
-    borderWidth: Dp = 1.dp,
+    chrome: Boolean = false,
+    borderWidth: Dp = (0.75f + 0.65f * palette.glassLook).dp,
+    fillOverride: Color? = null,
 ): Modifier = if (palette.isEnabled) {
+    val fillColor = fillOverride ?: when {
+        chrome -> palette.chromeGlass
+        strong -> palette.strongGlass
+        else -> palette.cardGlass
+    }
+    val grainBrush = ShaderBrush(
+        ImageShader(
+            image = cachedFrostGrainBitmap,
+            tileModeX = TileMode.Repeated,
+            tileModeY = TileMode.Repeated,
+        ),
+    )
     this
         .clip(shape)
-        .background(if (strong) palette.strongGlass else palette.cardGlass)
-        .background(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    palette.sheenTopLeft,
-                    Color.Transparent,
-                    palette.sheenBottomRight,
+        .background(fillColor)
+        .drawBehind {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        palette.sheenTopLeft,
+                        Color.Transparent,
+                        palette.sheenBottomRight,
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(
+                        size.width,
+                        size.height,
+                    ),
                 ),
-            ),
-        )
+            )
+            // Subtle top-edge optical bevel highlight.
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        palette.sheenTopLeft.copy(alpha = palette.sheenTopLeft.alpha * 0.65f),
+                        Color.Transparent,
+                    ),
+                    startY = 0f,
+                    endY = (size.height * 0.28f).coerceAtLeast(1f),
+                ),
+            )
+            if (palette.frostGrainAlpha > 0f) {
+                drawRect(
+                    brush = grainBrush,
+                    alpha = palette.frostGrainAlpha * 0.85f,
+                )
+            }
+        }
         .border(
             width = borderWidth,
             brush = Brush.linearGradient(
@@ -480,39 +598,67 @@ fun Modifier.frostedGlassSurface(
     this
 }
 
+/**
+ * Blurs the underlying content behind an active modal sheet or action menu on Android 12+.
+ */
+fun Modifier.frostedModalBlur(active: Boolean, palette: FrostedGlassPalette): Modifier =
+    if (active && palette.isEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        this.blur(radius = (8f + 14f * palette.blurIntensity).dp)
+    } else {
+        this
+    }
+
 @Composable
 fun frostedScaffoldContainerColor(
     fallback: Color = MaterialTheme.colorScheme.surfaceContainer,
 ): Color = if (LocalFrostedGlass.current.isEnabled) Color.Transparent else fallback
 
-fun TitleCardShape.toCardShape(): Shape = when (this) {
+fun TitleCardShape.toCardShape(isWide: Boolean = false): Shape = when (this) {
     TitleCardShape.ROUNDED -> RoundedCornerShape(18.dp)
 
     TitleCardShape.SQUIRCLE -> RoundedCornerShape(28.dp)
 
-    TitleCardShape.ARCH -> RoundedCornerShape(
-        topStart = CornerSize(percent = 48),
-        topEnd = CornerSize(percent = 48),
-        bottomEnd = CornerSize(size = 14.dp),
-        bottomStart = CornerSize(size = 14.dp),
-    )
+    TitleCardShape.ARCH -> if (isWide) {
+        RoundedCornerShape(
+            topStart = 28.dp,
+            topEnd = 28.dp,
+            bottomEnd = 10.dp,
+            bottomStart = 10.dp,
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = CornerSize(percent = 48),
+            topEnd = CornerSize(percent = 48),
+            bottomEnd = CornerSize(size = 14.dp),
+            bottomStart = CornerSize(size = 14.dp),
+        )
+    }
 
     TitleCardShape.CUT_CORNER -> CutCornerShape(16.dp)
 
     TitleCardShape.SHARP -> RoundedCornerShape(4.dp)
 }
 
-fun TitleCardShape.toArtworkShape(): Shape = when (this) {
+fun TitleCardShape.toArtworkShape(isLandscape: Boolean = false): Shape = when (this) {
     TitleCardShape.ROUNDED -> RoundedCornerShape(14.dp)
 
     TitleCardShape.SQUIRCLE -> RoundedCornerShape(22.dp)
 
-    TitleCardShape.ARCH -> RoundedCornerShape(
-        topStart = CornerSize(percent = 48),
-        topEnd = CornerSize(percent = 48),
-        bottomEnd = CornerSize(size = 10.dp),
-        bottomStart = CornerSize(size = 10.dp),
-    )
+    TitleCardShape.ARCH -> if (isLandscape) {
+        RoundedCornerShape(
+            topStart = 22.dp,
+            topEnd = 22.dp,
+            bottomEnd = 8.dp,
+            bottomStart = 8.dp,
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = CornerSize(percent = 48),
+            topEnd = CornerSize(percent = 48),
+            bottomEnd = CornerSize(size = 10.dp),
+            bottomStart = CornerSize(size = 10.dp),
+        )
+    }
 
     TitleCardShape.CUT_CORNER -> CutCornerShape(12.dp)
 

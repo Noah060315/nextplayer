@@ -76,6 +76,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.extensions.plus
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.FolderItem
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.MediaView
@@ -241,7 +242,13 @@ internal fun SearchScreenContent(
                             topEnd = 24.dp,
                         ),
                     )
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(
+                        if (LocalFrostedGlass.current.isEnabled) {
+                            LocalFrostedGlass.current.containerGlass
+                        } else {
+                            MaterialTheme.colorScheme.background
+                        },
+                    ),
             ) {
                 val updatedScaffoldPadding = scaffoldPadding.copy(
                     top = 0.dp,

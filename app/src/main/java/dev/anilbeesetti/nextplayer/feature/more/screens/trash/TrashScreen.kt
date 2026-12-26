@@ -41,6 +41,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircularProgressBar
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.VideoListItem
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.rememberSelectionManager
@@ -115,7 +117,8 @@ internal fun TrashScreenContent(state: TrashUiState, onAction: (TrashAction) -> 
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
         Box(
             modifier = Modifier
@@ -127,7 +130,13 @@ internal fun TrashScreenContent(state: TrashUiState, onAction: (TrashAction) -> 
                         topEnd = 24.dp,
                     ),
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(
+                    if (LocalFrostedGlass.current.isEnabled) {
+                        LocalFrostedGlass.current.containerGlass
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                ),
         ) {
             when (val videos = state.videos) {
                 DataState.Loading -> CenterCircularProgressBar()

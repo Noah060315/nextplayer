@@ -91,7 +91,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircularProgressBar
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.SelectionAction
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.VideoItem
@@ -235,7 +237,8 @@ private fun VaultPinContent(
                 )
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { padding ->
         PinEntryContent(
             modifier = Modifier.padding(paddingValues = padding),
@@ -539,7 +542,8 @@ private fun VaultGalleryContent(state: VaultUiState, onAction: (VaultAction) -> 
                 onDeleteAction = { showDeleteConfirmation = true },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { padding ->
         Box(
             modifier = Modifier
@@ -552,7 +556,13 @@ private fun VaultGalleryContent(state: VaultUiState, onAction: (VaultAction) -> 
                         topEnd = 24.dp,
                     ),
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(
+                    if (LocalFrostedGlass.current.isEnabled) {
+                        LocalFrostedGlass.current.containerGlass
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                ),
         ) {
             val updatedPadding = padding.copy(
                 top = 0.dp,

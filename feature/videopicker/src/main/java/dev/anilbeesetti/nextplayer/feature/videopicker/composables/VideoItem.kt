@@ -53,6 +53,7 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.MediaTitle
 import dev.anilbeesetti.nextplayer.core.ui.components.NextSegmentedListItem
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -123,15 +124,20 @@ fun VideoListItem(
         selected = selected,
         contentPadding = PaddingValues(8.dp),
         colors = ListItemDefaults.segmentedColors(
+            containerColor = if (LocalFrostedGlass.current.isEnabled) {
+                Color.Transparent
+            } else {
+                ListItemDefaults.segmentedColors().containerColor
+            },
             contentColor = if (isRecentlyPlayedVideo && preferences.markLastPlayedMedia) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.segmentedColors().contentColor
+                MaterialTheme.colorScheme.onSurface
             },
             supportingContentColor = if (isRecentlyPlayedVideo && preferences.markLastPlayedMedia) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.colors().supportingContentColor
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
             selectedContainerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f),
         ),
@@ -217,15 +223,20 @@ fun VideoGridItem(
         selected = selected,
         contentPadding = PaddingValues(8.dp),
         colors = ListItemDefaults.segmentedColors(
+            containerColor = if (LocalFrostedGlass.current.isEnabled) {
+                Color.Transparent
+            } else {
+                ListItemDefaults.segmentedColors().containerColor
+            },
             contentColor = if (isRecentlyPlayedVideo && preferences.markLastPlayedMedia) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.segmentedColors().contentColor
+                MaterialTheme.colorScheme.onSurface
             },
             supportingContentColor = if (isRecentlyPlayedVideo && preferences.markLastPlayedMedia) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.colors().supportingContentColor
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
             selectedContainerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f),
         ),
@@ -253,7 +264,7 @@ fun VideoGridItem(
                     color = if (isRecentlyPlayedVideo && preferences.markLastPlayedMedia) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        ListItemDefaults.colors().contentColor
+                        MaterialTheme.colorScheme.onSurface
                     },
                 )
             }

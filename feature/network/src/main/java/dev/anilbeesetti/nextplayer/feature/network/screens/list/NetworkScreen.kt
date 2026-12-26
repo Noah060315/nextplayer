@@ -108,6 +108,7 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
             )
         },
         containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
         val glass = dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass.current
         Box(

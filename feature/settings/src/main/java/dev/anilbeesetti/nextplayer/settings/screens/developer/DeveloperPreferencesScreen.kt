@@ -36,6 +36,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
 fun DeveloperPreferencesScreen(viewModel: DeveloperPreferencesViewModel) {
@@ -56,7 +57,8 @@ internal fun DeveloperPreferencesScreenContent(
     Scaffold(
         modifier = Modifier.testTag("developer_settings"),
         contentWindowInsets = playbackScreenInsets(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         topBar = {
             NextTopAppBar(
                 title = stringResource(R.string.developer_settings),
@@ -75,8 +77,11 @@ internal fun DeveloperPreferencesScreenContent(
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .tvListFocus(focusRequester).padding(padding).padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
+                .verticalScroll(rememberScrollState())
+                .tvListFocus(focusRequester)
+                .padding(bottom = padding.calculateBottomPadding() + 16.dp)
+                .padding(horizontal = 16.dp),
         ) {
             ArtworkStylePreference(
                 title = stringResource(R.string.controls_artwork_style),

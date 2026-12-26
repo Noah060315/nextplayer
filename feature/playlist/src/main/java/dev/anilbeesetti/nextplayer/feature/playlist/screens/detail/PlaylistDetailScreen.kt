@@ -84,6 +84,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import java.text.DateFormat
 import java.util.Date
 import sh.calvin.reorderable.DragGestureDetector
@@ -290,7 +292,8 @@ internal fun PlaylistDetailScreenContent(
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
         val containerModifier = Modifier
             .fillMaxSize()
@@ -301,7 +304,13 @@ internal fun PlaylistDetailScreenContent(
                     topEnd = 24.dp,
                 ),
             )
-            .background(MaterialTheme.colorScheme.background)
+            .background(
+                if (LocalFrostedGlass.current.isEnabled) {
+                    LocalFrostedGlass.current.containerGlass
+                } else {
+                    MaterialTheme.colorScheme.background
+                },
+            )
 
         when (state.playlistDataState) {
             DataState.Loading ->

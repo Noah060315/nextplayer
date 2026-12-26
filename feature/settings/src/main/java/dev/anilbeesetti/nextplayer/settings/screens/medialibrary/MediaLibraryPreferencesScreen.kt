@@ -45,8 +45,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusGroup
 import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusItem
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
-import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import kotlin.math.roundToInt
 
 @Composable
@@ -73,7 +73,6 @@ private fun MediaLibraryPreferencesScreenContent(
     var showTmdbKeyDialog by rememberSaveable { mutableStateOf(false) }
 
     val focusState = rememberRestorableFocusState()
-    val glass = LocalFrostedGlass.current
 
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
@@ -95,11 +94,8 @@ private fun MediaLibraryPreferencesScreenContent(
                 },
             )
         },
-        containerColor = if (glass.isEnabled) {
-            Color.Transparent
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         Column(
             modifier = Modifier

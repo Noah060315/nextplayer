@@ -433,7 +433,7 @@ fun NextNavigationBar(
                         colors = listOf(
                             Color.Transparent,
                             if (glass.isEnabled) {
-                                glass.backdropOverlay.copy(alpha = 0.65f)
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
                             } else {
                                 MaterialTheme.colorScheme.background
                             },
@@ -547,7 +547,7 @@ fun NavigationView(
                     Modifier.frostedGlassSurface(
                         shape = CircleShape,
                         palette = glass,
-                        strong = true,
+                        chrome = true,
                     )
                 } else {
                     Modifier
@@ -633,10 +633,11 @@ fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
     NavigationRail(
         modifier = modifier.fillMaxHeight(),
         containerColor = if (glass.isEnabled) {
-            glass.strongGlass
+            glass.chromeGlass
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier.fillMaxHeight(),

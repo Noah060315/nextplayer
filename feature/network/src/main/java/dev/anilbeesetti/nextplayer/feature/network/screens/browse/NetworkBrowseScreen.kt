@@ -71,6 +71,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import java.util.Date
 
 @Composable
@@ -139,7 +141,8 @@ internal fun NetworkBrowseScreenContent(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
         when {
             state.isLoading -> {
@@ -218,7 +221,13 @@ internal fun NetworkBrowseScreenContent(
                             topEnd = 24.dp,
                         ),
                     )
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(
+                        if (LocalFrostedGlass.current.isEnabled) {
+                            LocalFrostedGlass.current.containerGlass
+                        } else {
+                            MaterialTheme.colorScheme.background
+                        },
+                    )
 
                 BoxWithConstraints(modifier = containerModifier) {
                     val horizontalPadding = 8.dp
@@ -379,6 +388,11 @@ private fun NetworkFileItem(
         isLastItem = isLastItem,
         onClick = onClick,
         colors = ListItemDefaults.segmentedColors(
+            containerColor = if (LocalFrostedGlass.current.isEnabled) {
+                androidx.compose.ui.graphics.Color.Transparent
+            } else {
+                ListItemDefaults.segmentedColors().containerColor
+            },
             contentColor = if (isRecentlyPlayed) {
                 MaterialTheme.colorScheme.primary
             } else {

@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -36,10 +37,14 @@ fun NextSegmentedListItem(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     colors: ListItemColors = ListItemDefaults.segmentedColors(
         containerColor = if (LocalFrostedGlass.current.isEnabled) {
-            LocalFrostedGlass.current.cardGlass
+            Color.Transparent
         } else {
             ListItemDefaults.segmentedColors().containerColor
         },
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        trailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ),
     shapes: ListItemShapes = ListItemDefaults.shapes(),
     leadingContent: @Composable (() -> Unit)? = null,
@@ -52,6 +57,35 @@ fun NextSegmentedListItem(
     interactionSource: MutableInteractionSource? = null,
 ) {
     val overrideShape = MaterialTheme.shapes.large
+    val glass = LocalFrostedGlass.current
+
+    val resolvedShapes = remember(
+        isFirstItem,
+        isLastItem,
+        shapes,
+        overrideShape,
+    ) {
+        val defaultBaseShape = shapes.shape
+        if (defaultBaseShape is CornerBasedShape) {
+            shapes.copy(
+                shape = defaultBaseShape.copy(
+                    topStart =
+                        overrideShape.topStart.takeIf { isFirstItem }
+                            ?: defaultBaseShape.topStart,
+                    topEnd =
+                        overrideShape.topEnd.takeIf { isFirstItem } ?: defaultBaseShape.topEnd,
+                    bottomStart =
+                        overrideShape.bottomStart.takeIf { isLastItem }
+                            ?: defaultBaseShape.bottomStart,
+                    bottomEnd =
+                        overrideShape.bottomEnd.takeIf { isLastItem }
+                            ?: defaultBaseShape.bottomEnd,
+                ),
+            )
+        } else {
+            shapes
+        }
+    }
 
     val focusInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val isFocused by focusInteractionSource.collectIsFocusedAsState()
@@ -64,6 +98,17 @@ fun NextSegmentedListItem(
         modifier = modifier
             .zIndex(zIndex = if (isFocused) 1f else 0f)
             .scale(scale = focusScale)
+            .then(
+                other = if (glass.isEnabled && !selected) {
+                    Modifier.frostedGlassSurface(
+                        shape = resolvedShapes.shape,
+                        palette = glass,
+                        borderWidth = (0.7f + 0.55f * glass.glassLook).dp,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 other = if (isFocused) {
                     Modifier.border(
@@ -80,32 +125,7 @@ fun NextSegmentedListItem(
         onLongClick = onLongClick,
         enabled = enabled,
         verticalAlignment = Alignment.CenterVertically,
-        shapes = remember(
-            isFirstItem,
-            isLastItem,
-            shapes,
-        ) {
-            val defaultBaseShape = shapes.shape
-            if (defaultBaseShape is CornerBasedShape) {
-                shapes.copy(
-                    shape = defaultBaseShape.copy(
-                        topStart =
-                            overrideShape.topStart.takeIf { isFirstItem }
-                                ?: defaultBaseShape.topStart,
-                        topEnd =
-                            overrideShape.topEnd.takeIf { isFirstItem } ?: defaultBaseShape.topEnd,
-                        bottomStart =
-                            overrideShape.bottomStart.takeIf { isLastItem }
-                                ?: defaultBaseShape.bottomStart,
-                        bottomEnd =
-                            overrideShape.bottomEnd.takeIf { isLastItem }
-                                ?: defaultBaseShape.bottomEnd,
-                    ),
-                )
-            } else {
-                shapes
-            }
-        },
+        shapes = resolvedShapes,
         colors = colors,
         contentPadding = contentPadding,
         leadingContent = leadingContent,

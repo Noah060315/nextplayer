@@ -1,8 +1,11 @@
 package dev.anilbeesetti.nextplayer.core.ui.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 
 @Composable
 fun NextDialog(
@@ -22,15 +26,35 @@ fun NextDialog(
     dialogProperties: DialogProperties = NextDialogDefaults.dialogProperties,
 ) {
     val configuration = LocalConfiguration.current
+    val glass = LocalFrostedGlass.current
 
     AlertDialog(
         title = title,
         text = { Column { content() } },
         modifier = modifier
-            .widthIn(max = configuration.screenWidthDp.dp - NextDialogDefaults.dialogMargin * 2),
+            .widthIn(max = configuration.screenWidthDp.dp - NextDialogDefaults.dialogMargin * 2)
+            .then(
+                if (glass.isEnabled) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = glass.borderHighlight,
+                        shape = AlertDialogDefaults.shape,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
         dismissButton = dismissButton,
+        containerColor = if (glass.isEnabled) {
+            glass.modalGlass
+        } else {
+            AlertDialogDefaults.containerColor
+        },
+        iconContentColor = MaterialTheme.colorScheme.primary,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         properties = dialogProperties,
     )
 }

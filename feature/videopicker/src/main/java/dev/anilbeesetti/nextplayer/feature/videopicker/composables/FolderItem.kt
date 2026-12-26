@@ -46,6 +46,7 @@ import dev.anilbeesetti.nextplayer.core.model.Folder
 import dev.anilbeesetti.nextplayer.core.model.MediaLayoutMode
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.NextSegmentedListItem
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 
 @Composable
@@ -108,17 +109,22 @@ private fun FolderListItem(
         selected = selected,
         contentPadding = PaddingValues(8.dp),
         colors = ListItemDefaults.segmentedColors(
+            containerColor = if (LocalFrostedGlass.current.isEnabled) {
+                Color.Transparent
+            } else {
+                ListItemDefaults.segmentedColors().containerColor
+            },
             contentColor = if (isRecentlyPlayedFolder && preferences.markLastPlayedMedia) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.colors().contentColor
+                MaterialTheme.colorScheme.onSurface
             },
             supportingContentColor = if (isRecentlyPlayedFolder &&
                 preferences.markLastPlayedMedia
             ) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.colors().supportingContentColor
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
             selectedContainerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f),
         ),
@@ -236,17 +242,22 @@ private fun FolderGridItem(
         selected = selected,
         contentPadding = PaddingValues(8.dp),
         colors = ListItemDefaults.segmentedColors(
+            containerColor = if (LocalFrostedGlass.current.isEnabled) {
+                Color.Transparent
+            } else {
+                ListItemDefaults.segmentedColors().containerColor
+            },
             contentColor = if (isRecentlyPlayedFolder && preferences.markLastPlayedMedia) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.segmentedColors().contentColor
+                MaterialTheme.colorScheme.onSurface
             },
             supportingContentColor = if (isRecentlyPlayedFolder &&
                 preferences.markLastPlayedMedia
             ) {
                 MaterialTheme.colorScheme.primary
             } else {
-                ListItemDefaults.colors().supportingContentColor
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
             selectedContainerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f),
         ),
@@ -311,7 +322,7 @@ private fun FolderGridItem(
                         color = if (isRecentlyPlayedFolder && preferences.markLastPlayedMedia) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            ListItemDefaults.colors().contentColor
+                            MaterialTheme.colorScheme.onSurface
                         },
                         textAlign = TextAlign.Center,
                     )
