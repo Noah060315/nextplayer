@@ -122,7 +122,10 @@ class LocalTmdbMetadataRepository(
             if (searchCache.containsKey(cacheKey)) {
                 searchCache[cacheKey]
             } else {
-                val fetched = tmdbApiClient.search(query = parsed, apiKey = apiKey)
+                val fetched = tmdbApiClient.search(
+                    query = parsed,
+                    apiKey = apiKey,
+                )
                 if (fetched != null) {
                     searchCache[cacheKey] = fetched
                 }
@@ -136,8 +139,14 @@ class LocalTmdbMetadataRepository(
             ?.trim()
             ?.takeIf {
                 it.isNotBlank() &&
-                    !it.equals(parsed.title, ignoreCase = true) &&
-                    !it.equals(match?.title, ignoreCase = true)
+                    !it.equals(
+                        parsed.title,
+                        ignoreCase = true,
+                    ) &&
+                    !it.equals(
+                        match?.title,
+                        ignoreCase = true,
+                    )
             }
 
         return TmdbMetadataEntity(
@@ -178,7 +187,9 @@ private fun TmdbMetadataEntity.toModel(): VideoTitleMetadata = VideoTitleMetadat
     parsedYear = parsedYear,
     seasonNumber = seasonNumber,
     episodeNumber = episodeNumber,
-    mediaType = runCatching { TmdbMediaType.valueOf(mediaType) }.getOrDefault(TmdbMediaType.UNKNOWN),
+    mediaType = runCatching {
+        TmdbMediaType.valueOf(mediaType)
+    }.getOrDefault(TmdbMediaType.UNKNOWN),
     tmdbId = tmdbId,
     title = title,
     overview = overview,

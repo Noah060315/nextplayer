@@ -40,7 +40,10 @@ data class TitleEpisode(
     val episodeCode: String?
         get() = when {
             seasonNumber != null && episodeNumber != null ->
-                "S%02dE%02d".format(seasonNumber, episodeNumber)
+                "S%02dE%02d".format(
+                    seasonNumber,
+                    episodeNumber,
+                )
 
             episodeNumber != null ->
                 "E%02d".format(episodeNumber)

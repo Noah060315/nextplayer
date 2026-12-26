@@ -95,11 +95,19 @@ class HttpTmdbApiClient : TmdbApiClient {
         expectedType: TmdbMediaType,
         apiKey: String,
     ): TmdbSearchMatch? {
-        val encodedQuery = URLEncoder.encode(query, Charsets.UTF_8.name())
+        val encodedQuery = URLEncoder.encode(
+            query,
+            Charsets.UTF_8.name(),
+        )
         val isBearerToken = apiKey.length > 40 || apiKey.startsWith("eyJ")
         val urlBuilder = StringBuilder("$baseUrl/$endpoint?query=$encodedQuery&include_adult=false")
         if (!isBearerToken) {
-            urlBuilder.append("&api_key=").append(URLEncoder.encode(apiKey, Charsets.UTF_8.name()))
+            urlBuilder.append("&api_key=").append(
+                URLEncoder.encode(
+                    apiKey,
+                    Charsets.UTF_8.name(),
+                ),
+            )
         }
         if (year != null) {
             when (endpoint) {
@@ -112,9 +120,15 @@ class HttpTmdbApiClient : TmdbApiClient {
             requestMethod = "GET"
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty(
+                "Accept",
+                "application/json",
+            )
             if (isBearerToken) {
-                setRequestProperty("Authorization", "Bearer $apiKey")
+                setRequestProperty(
+                    "Authorization",
+                    "Bearer $apiKey",
+                )
             }
         }
 
@@ -129,7 +143,13 @@ class HttpTmdbApiClient : TmdbApiClient {
                 .maxByOrNull { result ->
                     var score = (result.popularity ?: 0.0).coerceAtMost(100.0)
                     val candidateTitle = (result.title ?: result.name).orEmpty()
-                    if (candidateTitle.equals(query, ignoreCase = true)) score += 200.0
+                    if (candidateTitle.equals(
+                            query,
+                            ignoreCase = true,
+                        )
+                    ) {
+                        score += 200.0
+                    }
                     if (!result.posterPath.isNullOrBlank()) score += 40.0
                     val candidateYear = (result.releaseDate ?: result.firstAirDate)
                         ?.take(4)
@@ -140,11 +160,17 @@ class HttpTmdbApiClient : TmdbApiClient {
 
             val resolvedType = when (best.mediaType?.lowercase()) {
                 "tv" -> TmdbMediaType.TV
+
                 "movie" -> TmdbMediaType.MOVIE
+
                 else -> when (expectedType) {
                     TmdbMediaType.TV -> TmdbMediaType.TV
+
                     TmdbMediaType.MOVIE -> TmdbMediaType.MOVIE
-                    TmdbMediaType.UNKNOWN -> if (!best.name.isNullOrBlank() && best.title.isNullOrBlank()) {
+
+                    TmdbMediaType.UNKNOWN -> if (!best.name.isNullOrBlank() &&
+                        best.title.isNullOrBlank()
+                    ) {
                         TmdbMediaType.TV
                     } else {
                         TmdbMediaType.MOVIE
@@ -160,8 +186,12 @@ class HttpTmdbApiClient : TmdbApiClient {
                 mediaType = resolvedType,
                 title = resolvedTitle,
                 overview = best.overview?.trim()?.takeIf { it.isNotBlank() },
-                posterUrl = best.posterPath?.takeIf { it.isNotBlank() }?.let { "$POSTER_BASE_URL$it" },
-                backdropUrl = best.backdropPath?.takeIf { it.isNotBlank() }?.let { "$BACKDROP_BASE_URL$it" },
+                posterUrl = best.posterPath?.takeIf {
+                    it.isNotBlank()
+                }?.let { "$POSTER_BASE_URL$it" },
+                backdropUrl = best.backdropPath?.takeIf {
+                    it.isNotBlank()
+                }?.let { "$BACKDROP_BASE_URL$it" },
                 releaseYear = resolvedYear,
                 rating = best.voteAverage?.takeIf { it > 0.0 },
             )
@@ -173,9 +203,7 @@ class HttpTmdbApiClient : TmdbApiClient {
     }
 
     @Serializable
-    private data class TmdbSearchResponse(
-        val results: List<TmdbSearchResult> = emptyList(),
-    )
+    private data class TmdbSearchResponse(val results: List<TmdbSearchResult> = emptyList())
 
     @Serializable
     private data class TmdbSearchResult(
@@ -200,6 +228,7 @@ class HttpTmdbApiClient : TmdbApiClient {
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.themoviedb.org/3"
+
         // Compact poster size (w342) keeps network & memory footprint light on mobile and TV.
         const val POSTER_BASE_URL = "https://image.tmdb.org/t/p/w342"
         const val BACKDROP_BASE_URL = "https://image.tmdb.org/t/p/w780"

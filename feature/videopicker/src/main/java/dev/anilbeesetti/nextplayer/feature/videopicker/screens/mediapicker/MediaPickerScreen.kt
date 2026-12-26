@@ -67,11 +67,13 @@ import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.preview.DayNightPreview
 import dev.anilbeesetti.nextplayer.core.ui.preview.VideoPickerPreviewParameterProvider
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircularProgressBar
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.MediaView
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.NoVideosFound
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.QuickSettingsDialog
+import dev.anilbeesetti.nextplayer.feature.videopicker.composables.TitlesHomeView
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.SelectionItem
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.rememberSelectionManager
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.toSelectedFolder
@@ -239,6 +241,7 @@ internal fun MediaPickerScreenContent(
             }
         },
     ) { scaffoldPadding ->
+        val glass = LocalFrostedGlass.current
         Box(
             Modifier
                 .fillMaxSize()
@@ -249,7 +252,13 @@ internal fun MediaPickerScreenContent(
                         topEnd = 24.dp,
                     ),
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(
+                    if (glass.isEnabled) {
+                        glass.containerGlass
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                ),
         ) {
             if (!permissionState.status.isGranted) {
                 PermissionMissingView(
@@ -282,11 +291,37 @@ internal fun MediaPickerScreenContent(
                                 scaffoldPadding.calculateBottomPadding() + navigationBottomPadding,
                         )
                         val mediaHolder = state.mediaDataState.value
-                        if (mediaHolder == null ||
-                            (mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty())
+                        val showTitlesHome = state.folderName == null &&
+                            state.preferences.mediaViewMode == MediaViewMode.TITLES &&
+                            state.titleGroups.isNotEmpty()
+                        if (!showTitlesHome &&
+                            (
+                                mediaHolder == null ||
+                                    (mediaHolder.folders.isEmpty() && mediaHolder.videos.isEmpty())
+                                )
                         ) {
                             NoVideosFound(contentPadding = updatedScaffoldPadding)
-                        } else {
+                        } else if (showTitlesHome) {
+                            TitlesHomeView(
+                                titleGroups = state.titleGroups,
+                                recentlyPlayedVideo = state.recentlyPlayedVideo,
+                                preferences = state.preferences,
+                                hasConfiguredTmdbKey = state.hasConfiguredTmdbKey,
+                                contentPadding = updatedScaffoldPadding,
+                                selectionManager = selectionManager,
+                                lazyGridState = lazyGridState,
+                                focusState = focusState,
+                                onVideoClick = {
+                                    onAction(MediaPickerAction.OnPlayVideo(uri = it))
+                                },
+                                onPlayVideos = {
+                                    onAction(MediaPickerAction.OnPlayVideos(uris = it))
+                                },
+                                onOpenSettings = {
+                                    onAction(MediaPickerAction.OnSettingsClick)
+                                },
+                            )
+                        } else if (mediaHolder != null) {
                             MediaView(
                                 recentlyPlayedVideo = state.recentlyPlayedVideo,
                                 recentlyPlayedFolder = state.recentlyPlayedFolder,

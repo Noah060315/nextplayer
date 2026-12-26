@@ -233,7 +233,7 @@ internal fun MediaSelectionScaffold(
             )
         },
         floatingActionButton = floatingActionButton,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
         content = content,
     )
 

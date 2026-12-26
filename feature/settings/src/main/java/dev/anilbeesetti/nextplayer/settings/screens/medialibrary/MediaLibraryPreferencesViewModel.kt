@@ -1,9 +1,13 @@
 package dev.anilbeesetti.nextplayer.settings.screens.medialibrary
 
+import android.widget.Toast
 import androidx.lifecycle.viewModelScope
+import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
+import dev.anilbeesetti.nextplayer.core.data.tmdb.TmdbMetadataRepository
 import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
+import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.base.MviViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +21,8 @@ import org.koin.core.annotation.KoinViewModel
 class MediaLibraryPreferencesViewModel(
     private val preferencesRepository: PreferencesRepository,
     private val mediaRepository: MediaRepository,
+    private val tmdbMetadataRepository: TmdbMetadataRepository,
+    private val systemService: SystemService,
     @InjectedParam internal var output: Output,
 ) : MviViewModel<MediaLibraryPreferencesUiState, MediaLibraryPreferencesUiEvent>() {
 
@@ -26,13 +32,27 @@ class MediaLibraryPreferencesViewModel(
         val openThumbnails: () -> Unit,
     )
 
-    private val stateInternal = MutableStateFlow(value = MediaLibraryPreferencesUiState())
+    private val stateInternal = MutableStateFlow(
+        value = MediaLibraryPreferencesUiState(
+            preferences = preferencesRepository.applicationPreferences.value,
+            hasEffectiveTmdbKey = tmdbMetadataRepository.effectiveApiKey(
+                preferencesRepository.applicationPreferences.value.tmdbApiKey,
+            ).isNotEmpty(),
+        ),
+    )
     override val state: StateFlow<MediaLibraryPreferencesUiState> = stateInternal.asStateFlow()
 
     init {
         viewModelScope.launch {
-            preferencesRepository.applicationPreferences.collect {
-                stateInternal.update { currentState -> currentState.copy(preferences = it) }
+            preferencesRepository.applicationPreferences.collect { preferences ->
+                stateInternal.update { currentState ->
+                    currentState.copy(
+                        preferences = preferences,
+                        hasEffectiveTmdbKey = tmdbMetadataRepository.effectiveApiKey(
+                            preferences.tmdbApiKey,
+                        ).isNotEmpty(),
+                    )
+                }
             }
         }
     }
@@ -58,6 +78,10 @@ class MediaLibraryPreferencesViewModel(
             is MediaLibraryPreferencesUiEvent.UpdateNewVideoThreshold -> updateNewVideoThreshold(
                 action.days,
             )
+
+            is MediaLibraryPreferencesUiEvent.UpdateTmdbApiKey -> updateTmdbApiKey(action.apiKey)
+
+            is MediaLibraryPreferencesUiEvent.ClearTmdbCache -> clearTmdbCache()
         }
     }
 
@@ -98,10 +122,29 @@ class MediaLibraryPreferencesViewModel(
             }
         }
     }
+
+    private fun updateTmdbApiKey(apiKey: String) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(tmdbApiKey = apiKey.trim())
+            }
+        }
+    }
+
+    private fun clearTmdbCache() {
+        viewModelScope.launch {
+            tmdbMetadataRepository.clearCache()
+            systemService.showToast(
+                text = systemService.getString(R.string.tmdb_cache_cleared),
+                duration = Toast.LENGTH_SHORT,
+            )
+        }
+    }
 }
 
 data class MediaLibraryPreferencesUiState(
     val preferences: ApplicationPreferences = ApplicationPreferences(),
+    val hasEffectiveTmdbKey: Boolean = false,
 )
 
 sealed interface MediaLibraryPreferencesUiEvent {
@@ -113,4 +156,6 @@ sealed interface MediaLibraryPreferencesUiEvent {
     data class SetWatchHistoryEnabled(val enabled: Boolean) : MediaLibraryPreferencesUiEvent
     data object ToggleIncludeNetworkWatchHistory : MediaLibraryPreferencesUiEvent
     data class UpdateNewVideoThreshold(val days: Int) : MediaLibraryPreferencesUiEvent
+    data class UpdateTmdbApiKey(val apiKey: String) : MediaLibraryPreferencesUiEvent
+    data object ClearTmdbCache : MediaLibraryPreferencesUiEvent
 }

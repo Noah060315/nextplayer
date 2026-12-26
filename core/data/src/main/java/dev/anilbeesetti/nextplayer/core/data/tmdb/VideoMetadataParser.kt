@@ -34,9 +34,10 @@ object VideoMetadataParser {
     private val RELEASE_CUTOFF_PATTERN = Regex(
         """(?i)\b(?:2160p|1080p|720p|480p|360p|4k|8k|uhd|fhd|hd|hdr|hdr10|hdr10plus|dv|""" +
             """dolby[\s._-]*vision|bluray|blu[\s._-]*ray|bdrip|brrip|web[\s._-]*dl|webrip|""" +
-            """hdrip|dvdrip|hdtv|cam|ts|remux|proper|repack|extended|unrated|directors[\s._-]*cut|""" +
-            """x264|x265|h[\s._-]*264|h[\s._-]*265|hevc|av1|xvid|divx|10bit|8bit|aac|ac3|""" +
-            """eac3|dts|atmos|truehd|flac|mp3|dual[\s._-]*audio|multi|subbed|dubbed|yify|yts|rarbg)\b.*""",
+            """hdrip|dvdrip|hdtv|cam|ts|remux|proper|repack|extended|unrated|""" +
+            """directors[\s._-]*cut|x264|x265|h[\s._-]*264|h[\s._-]*265|hevc|av1|xvid|divx|""" +
+            """10bit|8bit|aac|ac3|eac3|dts|atmos|truehd|flac|mp3|dual[\s._-]*audio|multi|""" +
+            """subbed|dubbed|yify|yts|rarbg)\b.*""",
     )
     private val PERSONAL_CLIP_PATTERN = Regex(
         """(?i)^(?:VID|IMG|PXL|MOV|MVI|DSC|DCIM|Screen[_\s-]*Recording|Screenrecord|""" +
@@ -106,7 +107,9 @@ object VideoMetadataParser {
             }
         }
 
-        val folderSeason = SEASON_FOLDER_PATTERN.find(parentName)?.groupValues?.get(1)?.toIntOrNull()
+        val folderSeason = SEASON_FOLDER_PATTERN.find(
+            parentName,
+        )?.groupValues?.get(1)?.toIntOrNull()
         if (season == null && folderSeason != null) {
             season = folderSeason
         }
@@ -121,7 +124,10 @@ object VideoMetadataParser {
         }
 
         val filenameTitleSource = if (episodeMatchStart > 0) {
-            rawStem.substring(0, episodeMatchStart)
+            rawStem.substring(
+                0,
+                episodeMatchStart,
+            )
         } else {
             rawStem
         }
@@ -140,14 +146,30 @@ object VideoMetadataParser {
         val isTv = season != null || episode != null
         val chosenTitle = when {
             isTv && embeddedAlbumClean != null -> embeddedAlbumClean
-            isTv && filenameClean.isMeaningful() && !GENERIC_FILENAME_PATTERN.matches(filenameClean) ->
+
+            isTv && filenameClean.isMeaningful() && !GENERIC_FILENAME_PATTERN.matches(
+                filenameClean,
+            ) ->
                 filenameClean
+
             isTv && folderClean != null -> folderClean
+
             !isTv && embeddedTitleClean != null -> embeddedTitleClean
+
             filenameClean.isMeaningful() && !GENERIC_FILENAME_PATTERN.matches(filenameClean) ->
                 filenameClean
+
             folderClean != null -> folderClean
-            else -> rawStem.replace('_', ' ').replace('.', ' ').trim().ifBlank { fileNameWithExtension }
+
+            else -> rawStem.replace(
+                '_',
+                ' ',
+            ).replace(
+                '.',
+                ' ',
+            ).trim().ifBlank {
+                fileNameWithExtension
+            }
         }
 
         val mediaType = when {
@@ -178,21 +200,45 @@ object VideoMetadataParser {
 
     private fun cleanRawTitle(raw: String): String {
         var cleaned = raw
-            .replace(BRACKETED_TAGS, " ")
-            .replace(RELEASE_CUTOFF_PATTERN, " ")
+            .replace(
+                BRACKETED_TAGS,
+                " ",
+            )
+            .replace(
+                RELEASE_CUTOFF_PATTERN,
+                " ",
+            )
 
         // Remove year and everything after it if it sits in parentheses or trailing release text.
         val yearMatch = YEAR_PATTERN.find(cleaned)
         if (yearMatch != null && yearMatch.range.first > 1) {
-            cleaned = cleaned.substring(0, yearMatch.range.first)
+            cleaned = cleaned.substring(
+                0,
+                yearMatch.range.first,
+            )
         }
 
         cleaned = cleaned
-            .replace('.', ' ')
-            .replace('_', ' ')
-            .replace(Regex("""\s*-\s*$"""), "")
-            .replace(Regex("""[()]+"""), " ")
-            .replace(Regex("""\s+"""), " ")
+            .replace(
+                '.',
+                ' ',
+            )
+            .replace(
+                '_',
+                ' ',
+            )
+            .replace(
+                Regex("""\s*-\s*$"""),
+                "",
+            )
+            .replace(
+                Regex("""[()]+"""),
+                " ",
+            )
+            .replace(
+                Regex("""\s+"""),
+                " ",
+            )
             .trim()
 
         return cleaned

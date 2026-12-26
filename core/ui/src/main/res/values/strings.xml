@@ -653,4 +653,33 @@
         <item quantity="one">%d video lined up</item>
         <item quantity="other">%d videos lined up</item>
     </plurals>
+
+    <!-- TMDB Titles & Frosted Glass -->
+    <string name="titles">Titles</string>
+    <string name="continue_watching">Continue watching</string>
+    <string name="tmdb_library_titles">Library titles</string>
+    <string name="tmdb_other_videos">Other videos</string>
+    <string name="tmdb_metadata">TMDB metadata</string>
+    <string name="tmdb_api_key">TMDB API key</string>
+    <string name="tmdb_api_key_desc">Fetch movie and TV titles, posters, and details from TMDB</string>
+    <string name="tmdb_api_key_configured">Configured</string>
+    <string name="tmdb_api_key_not_set">Not configured (using file metadata)</string>
+    <string name="tmdb_api_key_hint">Enter v3 API key or v4 Read Access Token</string>
+    <string name="tmdb_api_key_helper">Stored only on this device. Leave blank to use embedded file metadata and filenames.</string>
+    <string name="tmdb_setup_banner_title">Enhance titles with TMDB</string>
+    <string name="tmdb_setup_banner_desc">Add a TMDB API key in Settings to load posters, ratings, and synopses.</string>
+    <string name="tmdb_clear_cache">Clear TMDB cache</string>
+    <string name="tmdb_clear_cache_desc">Re-read file metadata and refresh matches from TMDB</string>
+    <string name="tmdb_cache_cleared">TMDB metadata cache cleared</string>
+    <string name="tmdb_movie">Movie</string>
+    <string name="tmdb_tv_show">TV Show</string>
+    <string name="tmdb_episodes">Episodes</string>
+    <string name="tmdb_play_next">Play next</string>
+    <string name="tmdb_no_overview">No synopsis available.</string>
+    <plurals name="tmdb_episode_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <string name="frosted_glass">Frosted glass wallpaper</string>
+    <string name="frosted_glass_desc">Blend surfaces with your live system wallpaper automatically</string>
 </resources>

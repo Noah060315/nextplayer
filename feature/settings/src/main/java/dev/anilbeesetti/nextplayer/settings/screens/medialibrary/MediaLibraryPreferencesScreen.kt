@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.settings.screens.medialibrary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,12 +14,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -26,8 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.anilbeesetti.nextplayer.core.model.ThumbnailGenerationStrategy
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.components.CancelButton
 import dev.anilbeesetti.nextplayer.core.ui.components.ClickablePreferenceItem
+import dev.anilbeesetti.nextplayer.core.ui.components.DoneButton
 import dev.anilbeesetti.nextplayer.core.ui.components.ListSectionTitle
+import dev.anilbeesetti.nextplayer.core.ui.components.NextDialog
+import dev.anilbeesetti.nextplayer.core.ui.components.NextOutlinedTextField
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSlider
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSwitch
@@ -38,6 +45,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusGroup
 import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusItem
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import kotlin.math.roundToInt
 
@@ -62,8 +70,10 @@ private fun MediaLibraryPreferencesScreenContent(
 ) {
     val preferences = state.preferences
     var enableHistoryConfirmation by rememberSaveable { mutableStateOf<Boolean?>(value = null) }
+    var showTmdbKeyDialog by rememberSaveable { mutableStateOf(false) }
 
     val focusState = rememberRestorableFocusState()
+    val glass = LocalFrostedGlass.current
 
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
@@ -85,7 +95,11 @@ private fun MediaLibraryPreferencesScreenContent(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (glass.isEnabled) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -140,6 +154,40 @@ private fun MediaLibraryPreferencesScreenContent(
                             MediaLibraryPreferencesUiEvent.UpdateNewVideoThreshold(it.roundToInt()),
                         )
                     },
+                    isLastItem = true,
+                )
+            }
+
+            ListSectionTitle(text = stringResource(id = R.string.tmdb_metadata))
+            Column(
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                ClickablePreferenceItem(
+                    modifier = Modifier.restorableFocusItem(
+                        state = focusState,
+                        key = "tmdb_api_key",
+                    ),
+                    title = stringResource(id = R.string.tmdb_api_key),
+                    description = if (state.hasEffectiveTmdbKey) {
+                        stringResource(id = R.string.tmdb_api_key_configured)
+                    } else {
+                        stringResource(id = R.string.tmdb_api_key_not_set)
+                    },
+                    icon = NextIcons.Key,
+                    onClick = { showTmdbKeyDialog = true },
+                    isFirstItem = true,
+                    isLastItem = false,
+                )
+                ClickablePreferenceItem(
+                    modifier = Modifier.restorableFocusItem(
+                        state = focusState,
+                        key = "tmdb_clear_cache",
+                    ),
+                    title = stringResource(id = R.string.tmdb_clear_cache),
+                    description = stringResource(id = R.string.tmdb_clear_cache_desc),
+                    icon = NextIcons.DeleteSweep,
+                    onClick = { onAction(MediaLibraryPreferencesUiEvent.ClearTmdbCache) },
+                    isFirstItem = false,
                     isLastItem = true,
                 )
             }
@@ -223,6 +271,43 @@ private fun MediaLibraryPreferencesScreenContent(
                 )
             }
         }
+    }
+
+    if (showTmdbKeyDialog) {
+        var apiKeyInput by rememberSaveable(preferences.tmdbApiKey) {
+            mutableStateOf(preferences.tmdbApiKey)
+        }
+        NextDialog(
+            onDismissRequest = { showTmdbKeyDialog = false },
+            title = { Text(text = stringResource(id = R.string.tmdb_api_key)) },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NextOutlinedTextField(
+                        value = apiKeyInput,
+                        onValueChange = { apiKeyInput = it },
+                        label = { Text(text = stringResource(id = R.string.tmdb_api_key_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(id = R.string.tmdb_api_key_helper),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                DoneButton(
+                    onClick = {
+                        onAction(MediaLibraryPreferencesUiEvent.UpdateTmdbApiKey(apiKeyInput))
+                        showTmdbKeyDialog = false
+                    },
+                )
+            },
+            dismissButton = {
+                CancelButton(onClick = { showTmdbKeyDialog = false })
+            },
+        )
     }
 
     enableHistoryConfirmation?.let { enableHistory ->

@@ -16,7 +16,9 @@ import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.VaultPinRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.VaultRepository
+import dev.anilbeesetti.nextplayer.core.data.tmdb.TmdbMetadataRepository
 import dev.anilbeesetti.nextplayer.core.domain.GetFolderTreeMediaUseCase
+import dev.anilbeesetti.nextplayer.core.domain.GetHomeTitlesUseCase
 import dev.anilbeesetti.nextplayer.core.domain.GetSortedMediaUseCase
 import dev.anilbeesetti.nextplayer.core.domain.GetSortedVideosUseCase
 import dev.anilbeesetti.nextplayer.core.domain.MediaHolder
@@ -28,6 +30,7 @@ import dev.anilbeesetti.nextplayer.core.media.services.TransferResult
 import dev.anilbeesetti.nextplayer.core.media.sync.MediaSynchronizer
 import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
 import dev.anilbeesetti.nextplayer.core.model.Folder
+import dev.anilbeesetti.nextplayer.core.model.MediaTitleGroup
 import dev.anilbeesetti.nextplayer.core.model.MediaViewMode
 import dev.anilbeesetti.nextplayer.core.model.PlaylistSummary
 import dev.anilbeesetti.nextplayer.core.model.PlaylistType
@@ -55,10 +58,12 @@ import org.koin.core.annotation.KoinViewModel
 @KoinViewModel
 class MediaPickerViewModel(
     private val getSortedMediaUseCase: GetSortedMediaUseCase,
+    private val getHomeTitlesUseCase: GetHomeTitlesUseCase,
     private val getSortedVideosUseCase: GetSortedVideosUseCase,
     private val getFolderTreeMediaUseCase: GetFolderTreeMediaUseCase,
     private val mediaOperationsService: MediaOperationsService,
     private val mediaRepository: MediaRepository,
+    private val tmdbMetadataRepository: TmdbMetadataRepository,
     private val playlistRepository: PlaylistRepository,
     private val preferencesRepository: PreferencesRepository,
     private val mediaSynchronizer: MediaSynchronizer,
@@ -88,12 +93,18 @@ class MediaPickerViewModel(
         value = MediaPickerUiState(
             folderName = folderPath?.let { File(folderPath).prettyName },
             preferences = preferencesRepository.applicationPreferences.value,
+            hasConfiguredTmdbKey = tmdbMetadataRepository.effectiveApiKey(
+                preferencesRepository.applicationPreferences.value.tmdbApiKey,
+            ).isNotEmpty(),
         ),
     )
     override val state: StateFlow<MediaPickerUiState> = stateInternal.asStateFlow()
 
     private var mediaCollectJob: Job? = null
+    private var titlesCollectJob: Job? = null
+    private var tmdbSyncJob: Job? = null
     private var transferJob: Job? = null
+    private var latestHomeVideos: List<Video> = emptyList()
 
     init {
         if (input.observePickerMedia && ContextCompat.checkSelfPermission(
@@ -113,6 +124,8 @@ class MediaPickerViewModel(
             is MediaPickerAction.OnNavigateUpClick -> output.navigateUp()
 
             is MediaPickerAction.OnPlayVideo -> output.playVideo(action.uri)
+
+            is MediaPickerAction.OnPlayVideos -> output.playVideos(action.uris)
 
             is MediaPickerAction.OnFolderClick -> output.openFolder(action.folderPath)
 
@@ -193,6 +206,7 @@ class MediaPickerViewModel(
 
     private fun collectMedia() {
         mediaCollectJob?.cancel()
+        titlesCollectJob?.cancel()
         stateInternal.update { currentState ->
             currentState.copy(mediaDataState = DataState.Loading)
         }
@@ -206,12 +220,63 @@ class MediaPickerViewModel(
                 }
             }
         }
+        if (folderPath == null) {
+            titlesCollectJob = viewModelScope.launch {
+                getHomeTitlesUseCase().collect { titlesContent ->
+                    latestHomeVideos = titlesContent.videos
+                    stateInternal.update {
+                        it.copy(
+                            titleGroups = titlesContent.titleGroups,
+                            hasConfiguredTmdbKey = titlesContent.hasConfiguredTmdbKey,
+                        )
+                    }
+                    if (stateInternal.value.preferences.mediaViewMode == MediaViewMode.TITLES &&
+                        titlesContent.videos.isNotEmpty()
+                    ) {
+                        scheduleTmdbSync(
+                            videos = titlesContent.videos,
+                            forceRefresh = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun scheduleTmdbSync(videos: List<Video>, forceRefresh: Boolean) {
+        if (tmdbSyncJob?.isActive == true && !forceRefresh) return
+        tmdbSyncJob?.cancel()
+        tmdbSyncJob = viewModelScope.launch {
+            tmdbMetadataRepository.syncVideos(
+                videos = videos,
+                forceRefresh = forceRefresh,
+            )
+        }
     }
 
     private fun collectPreferences() {
         viewModelScope.launch {
-            preferencesRepository.applicationPreferences.collect {
-                stateInternal.update { currentState -> currentState.copy(preferences = it) }
+            preferencesRepository.applicationPreferences.collect { preferences ->
+                val previousKey = stateInternal.value.preferences.tmdbApiKey
+                val previousMode = stateInternal.value.preferences.mediaViewMode
+                stateInternal.update { currentState ->
+                    currentState.copy(
+                        preferences = preferences,
+                        hasConfiguredTmdbKey = tmdbMetadataRepository.effectiveApiKey(
+                            preferences.tmdbApiKey,
+                        ).isNotEmpty(),
+                    )
+                }
+                if (folderPath == null &&
+                    preferences.mediaViewMode == MediaViewMode.TITLES &&
+                    latestHomeVideos.isNotEmpty() &&
+                    (previousKey != preferences.tmdbApiKey || previousMode != MediaViewMode.TITLES)
+                ) {
+                    scheduleTmdbSync(
+                        videos = latestHomeVideos,
+                        forceRefresh = previousKey != preferences.tmdbApiKey,
+                    )
+                }
             }
         }
     }
@@ -496,6 +561,15 @@ class MediaPickerViewModel(
         viewModelScope.launch {
             stateInternal.update { it.copy(refreshing = true) }
             mediaSynchronizer.refresh()
+            if (folderPath == null &&
+                stateInternal.value.preferences.mediaViewMode == MediaViewMode.TITLES &&
+                latestHomeVideos.isNotEmpty()
+            ) {
+                tmdbMetadataRepository.syncVideos(
+                    videos = latestHomeVideos,
+                    forceRefresh = true,
+                )
+            }
             stateInternal.update { it.copy(refreshing = false) }
         }
     }
@@ -603,6 +677,8 @@ data class MediaPickerUiState(
     val refreshing: Boolean = false,
     val recentlyPlayedVideo: Video? = null,
     val mediaDataState: DataState<MediaHolder?> = DataState.Loading,
+    val titleGroups: List<MediaTitleGroup> = emptyList(),
+    val hasConfiguredTmdbKey: Boolean = true,
     val preferences: ApplicationPreferences = ApplicationPreferences(),
     val mediaInfo: dev.anilbeesetti.nextplayer.core.model.MediaInfo? = null,
     val hideFlow: HideFlowState = HideFlowState.Idle,
@@ -642,6 +718,7 @@ sealed interface HideFlowState {
 sealed interface MediaPickerAction {
     data object OnNavigateUpClick : MediaPickerAction
     data class OnPlayVideo(val uri: Uri) : MediaPickerAction
+    data class OnPlayVideos(val uris: List<Uri>) : MediaPickerAction
     data class OnFolderClick(val folderPath: String) : MediaPickerAction
     data object OnSettingsClick : MediaPickerAction
     data object OnSearchClick : MediaPickerAction

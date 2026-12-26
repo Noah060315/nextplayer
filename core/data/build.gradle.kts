@@ -18,8 +18,14 @@ val defaultTmdbApiKey = (
         ?: System.getenv("TMDB_API_KEY")
         ?: ""
     ).trim()
-    .replace("\\", "\\\\")
-    .replace("\"", "\\\"")
+    .replace(
+        "\\",
+        "\\\\",
+    )
+    .replace(
+        "\"",
+        "\\\"",
+    )
 
 android {
     namespace = "dev.anilbeesetti.nextplayer.core.data"
@@ -27,7 +33,11 @@ android {
 
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
-        buildConfigField("String", "DEFAULT_TMDB_API_KEY", "\"$defaultTmdbApiKey\"")
+        buildConfigField(
+            "String",
+            "DEFAULT_TMDB_API_KEY",
+            "\"$defaultTmdbApiKey\"",
+        )
     }
 
     buildFeatures {

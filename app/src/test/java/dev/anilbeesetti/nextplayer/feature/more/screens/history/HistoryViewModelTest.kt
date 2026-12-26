@@ -1,10 +1,14 @@
 package dev.anilbeesetti.nextplayer.feature.more.screens.history
 
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.viewModelScope
+import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.fake.FakeMediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.fake.FakePreferencesRepository
+import dev.anilbeesetti.nextplayer.core.data.tmdb.TmdbMetadataRepository
 import dev.anilbeesetti.nextplayer.core.model.Video
+import dev.anilbeesetti.nextplayer.core.model.VideoTitleMetadata
 import dev.anilbeesetti.nextplayer.core.ui.base.DataState
 import dev.anilbeesetti.nextplayer.settings.screens.medialibrary.MediaLibraryPreferencesUiEvent
 import dev.anilbeesetti.nextplayer.settings.screens.medialibrary.MediaLibraryPreferencesViewModel
@@ -171,9 +175,30 @@ class HistoryViewModelTest {
     @Test
     fun `media library settings also clear history only when turning it off`() =
         runTest(context = dispatcher) {
+            val fakeTmdbRepository = object : TmdbMetadataRepository {
+                override fun observeAllMetadata() = MutableStateFlow(
+                    emptyMap<String, VideoTitleMetadata>(),
+                )
+                override fun effectiveApiKey(configuredKey: String) = configuredKey
+                override suspend fun syncVideos(videos: List<Video>, forceRefresh: Boolean) = Unit
+                override suspend fun clearCache() = Unit
+            }
+            val fakeSystemService = object : SystemService {
+                override fun initialize(activity: ComponentActivity) = Unit
+                override suspend fun pickFolder() = null
+                override fun getString(stringResId: Int) = ""
+                override fun getQuantityString(
+                    pluralsResId: Int,
+                    quantity: Int,
+                    vararg formatArgs: Any,
+                ) = ""
+                override fun showToast(text: String, duration: Int) = Unit
+            }
             val settingsViewModel = MediaLibraryPreferencesViewModel(
                 preferencesRepository = preferences,
                 mediaRepository = repository,
+                tmdbMetadataRepository = fakeTmdbRepository,
+                systemService = fakeSystemService,
                 output = MediaLibraryPreferencesViewModel.Output(
                     navigateUp = {},
                     openFolders = {},

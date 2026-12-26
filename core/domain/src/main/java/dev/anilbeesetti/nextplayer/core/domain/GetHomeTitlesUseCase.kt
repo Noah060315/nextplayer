@@ -32,7 +32,10 @@ class GetHomeTitlesUseCase(
         preferencesRepository.applicationPreferences,
     ) { videos, metadataByUri, settings ->
         val included = videos.filter { it.parentPath !in settings.excludeFolders }
-        val sort = Sort(by = settings.sortBy, order = settings.sortOrder)
+        val sort = Sort(
+            by = settings.sortBy,
+            order = settings.sortOrder,
+        )
         val videoComparator = sort.videoComparator()
         val recentlyPlayedVideo = included.asSequence()
             .filter { it.lastPlayedAt != null }
@@ -149,7 +152,10 @@ class GetHomeTitlesUseCase(
         }
         return when (sort.order) {
             Sort.Order.ASCENDING -> base.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
-            Sort.Order.DESCENDING -> base.reversed().thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+
+            Sort.Order.DESCENDING -> base.reversed().thenBy(String.CASE_INSENSITIVE_ORDER) {
+                it.title
+            }
         }
     }
 }

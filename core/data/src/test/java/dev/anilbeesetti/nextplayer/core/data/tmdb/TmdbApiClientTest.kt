@@ -64,11 +64,26 @@ class TmdbApiClientTest {
         )
 
         assertNotNull(match)
-        assertEquals(299534, match!!.tmdbId)
-        assertEquals(TmdbMediaType.MOVIE, match.mediaType)
-        assertEquals("Avengers: Endgame", match.title)
-        assertEquals(2019, match.releaseYear)
-        assertEquals("${HttpTmdbApiClient.POSTER_BASE_URL}/or06FN3Dka5tukK1e9sl16pB3iy.jpg", match.posterUrl)
+        assertEquals(
+            299534,
+            match!!.tmdbId,
+        )
+        assertEquals(
+            TmdbMediaType.MOVIE,
+            match.mediaType,
+        )
+        assertEquals(
+            "Avengers: Endgame",
+            match.title,
+        )
+        assertEquals(
+            2019,
+            match.releaseYear,
+        )
+        assertEquals(
+            "${HttpTmdbApiClient.POSTER_BASE_URL}/or06FN3Dka5tukK1e9sl16pB3iy.jpg",
+            match.posterUrl,
+        )
         val request = server.takeRequest()
         assertTrue(request.path!!.contains("/3/search/movie"))
         assertTrue(request.path!!.contains("api_key=test-v3-key"))
@@ -109,17 +124,30 @@ class TmdbApiClientTest {
         )
 
         assertNotNull(match)
-        assertEquals(1396, match!!.tmdbId)
-        assertEquals(TmdbMediaType.TV, match.mediaType)
+        assertEquals(
+            1396,
+            match!!.tmdbId,
+        )
+        assertEquals(
+            TmdbMediaType.TV,
+            match.mediaType,
+        )
         val request = server.takeRequest()
-        assertEquals("Bearer $bearerToken", request.getHeader("Authorization"))
+        assertEquals(
+            "Bearer $bearerToken",
+            request.getHeader("Authorization"),
+        )
         assertTrue(request.path!!.contains("/3/search/tv"))
     }
 
     @Test
     fun returnsNullWhenApiKeyIsBlank() = runTest {
         val match = client.search(
-            query = ParsedVideoQuery(title = "Inception", year = 2010, mediaType = TmdbMediaType.MOVIE),
+            query = ParsedVideoQuery(
+                title = "Inception",
+                year = 2010,
+                mediaType = TmdbMediaType.MOVIE,
+            ),
             apiKey = "   ",
         )
         assertNull(match)

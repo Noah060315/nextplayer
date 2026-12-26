@@ -79,7 +79,14 @@ fun QuickSettingsDialog(
                                 activeContentColor = MaterialTheme.colorScheme.primary,
                                 activeBorderColor = MaterialTheme.colorScheme.primary,
                             ),
-                        ) { Text(text = viewMode.name()) }
+                        ) {
+                            Text(
+                                text = viewMode.name(),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
                 MediaLayoutAndSortSettings(

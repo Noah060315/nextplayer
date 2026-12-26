@@ -256,4 +256,100 @@ class MediaPickerScreenTest {
         composeRule.runOnIdle { showPlaylistDialog = false }
         composeRule.onNodeWithText(text = "1 / 1 Selected").assertDoesNotExist()
     }
+
+    @Test
+    fun titlesHomeViewDisplaysMatchedTitlesAndPlaysMovieOnTap() {
+        val actions = mutableListOf<MediaPickerAction>()
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(application).grantPermissions(Manifest.permission.READ_MEDIA_VIDEO)
+
+        val movieVideo = Video.sample.copy(
+            id = 10,
+            uriString = "content://media/external/video/media/10",
+            nameWithExtension = "Inception.2010.1080p.mkv",
+        )
+        val ep1 = Video.sample.copy(
+            id = 11,
+            uriString = "content://media/external/video/media/11",
+            nameWithExtension = "Breaking.Bad.S01E01.mkv",
+        )
+        val ep2 = Video.sample.copy(
+            id = 12,
+            uriString = "content://media/external/video/media/12",
+            nameWithExtension = "Breaking.Bad.S01E02.mkv",
+        )
+
+        val movieGroup = dev.anilbeesetti.nextplayer.core.model.MediaTitleGroup(
+            id = "tmdb:movie:27205",
+            title = "Inception",
+            mediaType = dev.anilbeesetti.nextplayer.core.model.TmdbMediaType.MOVIE,
+            tmdbId = 27205,
+            releaseYear = 2010,
+            rating = 8.4,
+            isTmdbMatched = true,
+            episodes = listOf(
+                dev.anilbeesetti.nextplayer.core.model.TitleEpisode(video = movieVideo),
+            ),
+        )
+        val seriesGroup = dev.anilbeesetti.nextplayer.core.model.MediaTitleGroup(
+            id = "tmdb:tv:1396",
+            title = "Breaking Bad",
+            mediaType = dev.anilbeesetti.nextplayer.core.model.TmdbMediaType.TV,
+            tmdbId = 1396,
+            releaseYear = 2008,
+            rating = 8.9,
+            isTmdbMatched = true,
+            episodes = listOf(
+                dev.anilbeesetti.nextplayer.core.model.TitleEpisode(
+                    video = ep1,
+                    seasonNumber = 1,
+                    episodeNumber = 1,
+                    episodeTitle = "Pilot",
+                ),
+                dev.anilbeesetti.nextplayer.core.model.TitleEpisode(
+                    video = ep2,
+                    seasonNumber = 1,
+                    episodeNumber = 2,
+                    episodeTitle = "Cat's in the Bag",
+                ),
+            ),
+        )
+
+        composeRule.setContent {
+            NextPlayerTheme {
+                MediaPickerScreenContent(
+                    state = MediaPickerUiState(
+                        folderName = null,
+                        preferences = ApplicationPreferences(mediaViewMode = MediaViewMode.TITLES),
+                        mediaDataState = DataState.Success(
+                            value = MediaHolder(
+                                folders = emptyList(),
+                                videos = listOf(
+                                    movieVideo,
+                                    ep1,
+                                    ep2,
+                                ),
+                            ),
+                        ),
+                        titleGroups = listOf(
+                            movieGroup,
+                            seriesGroup,
+                        ),
+                        hasConfiguredTmdbKey = true,
+                    ),
+                    onAction = actions::add,
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(text = "Inception").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "Breaking Bad").assertIsDisplayed()
+
+        composeRule.onNodeWithText(text = "Inception").performClick()
+        assertTrue(MediaPickerAction.OnPlayVideo(movieVideo.uriString.toUri()) in actions)
+
+        composeRule.onNodeWithText(text = "Breaking Bad").performClick()
+        composeRule.onNodeWithText(text = "S01E01 • Pilot").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "S01E02 • Cat's in the Bag").assertIsDisplayed()
+    }
 }

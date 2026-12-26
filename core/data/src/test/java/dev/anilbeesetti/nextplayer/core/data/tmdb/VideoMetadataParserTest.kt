@@ -13,12 +13,22 @@ class VideoMetadataParserTest {
     fun parsesMovieFilenameWithYearAndReleaseTags() {
         val parsed = VideoMetadataParser.parse(
             fileNameWithExtension = "Avengers.Endgame.2019.2160p.BluRay.x265.HEVC.mkv",
-            filePath = "/storage/emulated/0/Movies/Avengers.Endgame.2019.2160p.BluRay.x265.HEVC.mkv",
+            filePath = "/storage/emulated/0/Movies/" +
+                "Avengers.Endgame.2019.2160p.BluRay.x265.HEVC.mkv",
         )
 
-        assertEquals("Avengers Endgame", parsed.title)
-        assertEquals(2019, parsed.year)
-        assertEquals(TmdbMediaType.MOVIE, parsed.mediaType)
+        assertEquals(
+            "Avengers Endgame",
+            parsed.title,
+        )
+        assertEquals(
+            2019,
+            parsed.year,
+        )
+        assertEquals(
+            TmdbMediaType.MOVIE,
+            parsed.mediaType,
+        )
         assertNull(parsed.seasonNumber)
         assertNull(parsed.episodeNumber)
         assertTrue(parsed.shouldQueryTmdb)
@@ -28,13 +38,26 @@ class VideoMetadataParserTest {
     fun parsesTvEpisodeWithSeasonAndEpisodeCodes() {
         val parsed = VideoMetadataParser.parse(
             fileNameWithExtension = "Breaking.Bad.S02E09.4.Days.Out.1080p.WEB-DL.mkv",
-            filePath = "/storage/emulated/0/Shows/Breaking Bad/Breaking.Bad.S02E09.4.Days.Out.1080p.WEB-DL.mkv",
+            filePath = "/storage/emulated/0/Shows/Breaking Bad/" +
+                "Breaking.Bad.S02E09.4.Days.Out.1080p.WEB-DL.mkv",
         )
 
-        assertEquals("Breaking Bad", parsed.title)
-        assertEquals(2, parsed.seasonNumber)
-        assertEquals(9, parsed.episodeNumber)
-        assertEquals(TmdbMediaType.TV, parsed.mediaType)
+        assertEquals(
+            "Breaking Bad",
+            parsed.title,
+        )
+        assertEquals(
+            2,
+            parsed.seasonNumber,
+        )
+        assertEquals(
+            9,
+            parsed.episodeNumber,
+        )
+        assertEquals(
+            TmdbMediaType.TV,
+            parsed.mediaType,
+        )
         assertTrue(parsed.shouldQueryTmdb)
     }
 
@@ -45,10 +68,22 @@ class VideoMetadataParserTest {
             filePath = "/storage/emulated/0/TV/Severance/Season 1/E03.mkv",
         )
 
-        assertEquals("Severance", parsed.title)
-        assertEquals(1, parsed.seasonNumber)
-        assertEquals(3, parsed.episodeNumber)
-        assertEquals(TmdbMediaType.TV, parsed.mediaType)
+        assertEquals(
+            "Severance",
+            parsed.title,
+        )
+        assertEquals(
+            1,
+            parsed.seasonNumber,
+        )
+        assertEquals(
+            3,
+            parsed.episodeNumber,
+        )
+        assertEquals(
+            TmdbMediaType.TV,
+            parsed.mediaType,
+        )
         assertTrue(parsed.shouldQueryTmdb)
     }
 
@@ -63,9 +98,18 @@ class VideoMetadataParserTest {
             ),
         )
 
-        assertEquals("Interstellar", parsed.title)
-        assertEquals(2014, parsed.year)
-        assertEquals(TmdbMediaType.MOVIE, parsed.mediaType)
+        assertEquals(
+            "Interstellar",
+            parsed.title,
+        )
+        assertEquals(
+            2014,
+            parsed.year,
+        )
+        assertEquals(
+            TmdbMediaType.MOVIE,
+            parsed.mediaType,
+        )
         assertTrue(parsed.shouldQueryTmdb)
     }
 
@@ -76,7 +120,10 @@ class VideoMetadataParserTest {
             filePath = "/storage/emulated/0/DCIM/Camera/VID_20260412_183045.mp4",
         )
 
-        assertEquals(TmdbMediaType.UNKNOWN, parsed.mediaType)
+        assertEquals(
+            TmdbMediaType.UNKNOWN,
+            parsed.mediaType,
+        )
         assertFalse(parsed.shouldQueryTmdb)
     }
 }

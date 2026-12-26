@@ -29,7 +29,10 @@ class AndroidFileMetadataExtractor(private val context: Context) : FileMetadataE
         return try {
             val configured = runCatching {
                 if (uriString.isNotBlank()) {
-                    retriever.setDataSource(context, uriString.toUri())
+                    retriever.setDataSource(
+                        context,
+                        uriString.toUri(),
+                    )
                     true
                 } else {
                     false

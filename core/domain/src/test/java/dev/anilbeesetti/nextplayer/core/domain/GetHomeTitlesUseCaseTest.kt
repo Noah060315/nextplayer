@@ -42,7 +42,13 @@ class GetHomeTitlesUseCaseTest {
         )
 
         val mediaRepo = FakeMediaRepository().apply {
-            videos.addAll(listOf(ep2, ep1, movie))
+            videos.addAll(
+                listOf(
+                    ep2,
+                    ep1,
+                    movie,
+                ),
+            )
         }
         val prefsRepo = FakePreferencesRepository()
         val metadataFlow = MutableStateFlow(
@@ -95,14 +101,29 @@ class GetHomeTitlesUseCaseTest {
         )
 
         val content = useCase().first()
-        assertEquals(2, content.titleGroups.size)
+        assertEquals(
+            2,
+            content.titleGroups.size,
+        )
 
         val show = content.titleGroups.first { it.title == "Breaking Bad" }
         assertTrue(show.isSeries)
-        assertEquals(listOf(1, 2), show.episodes.map { it.episodeNumber })
+        assertEquals(
+            listOf(
+                1,
+                2,
+            ),
+            show.episodes.map { it.episodeNumber },
+        )
 
         val film = content.titleGroups.first { it.title == "Inception" }
-        assertEquals(1, film.episodes.size)
-        assertEquals(2010, film.releaseYear)
+        assertEquals(
+            1,
+            film.episodes.size,
+        )
+        assertEquals(
+            2010,
+            film.releaseYear,
+        )
     }
 }
