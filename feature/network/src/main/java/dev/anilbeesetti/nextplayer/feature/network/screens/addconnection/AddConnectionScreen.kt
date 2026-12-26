@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.network.screens.addconnection
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,6 +59,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 /**
@@ -241,410 +245,429 @@ internal fun AddConnectionScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { padding ->
-        Column(
+        val glass = LocalFrostedGlass.current
+        val segmentedColors = if (glass.isEnabled) {
+            SegmentedButtonDefaults.colors(
+                inactiveContainerColor = glass.cardGlass,
+                inactiveBorderColor = glass.borderSecondary,
+                activeBorderColor = glass.borderHighlight,
+            )
+        } else {
+            SegmentedButtonDefaults.colors()
+        }
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
-                .consumeWindowInsets(padding)
-                .imePadding()
-                .verticalScroll(state = rememberScrollState())
-                .padding(bottom = padding.calculateBottomPadding())
-                .padding(
-                    horizontal = 20.dp,
-                    vertical = 12.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(padding.copy(bottom = 0.dp))
+                .frostedPageContainer(),
         ) {
-            Text(
-                text = stringResource(R.string.protocol),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val protocols = listOf(
-                    NetworkProtocol.SMB,
-                    NetworkProtocol.FTP,
-                    NetworkProtocol.WEBDAV,
-                )
-                protocols.forEachIndexed { index, entry ->
-                    SegmentedButton(
-                        selected = if (entry == NetworkProtocol.FTP) {
-                            protocol == NetworkProtocol.FTP || protocol == NetworkProtocol.SFTP
-                        } else {
-                            protocol == entry
-                        },
-                        enabled = !isTesting,
-                        onClick = {
-                            onChange {
-                                // Keep the path in sync with the protocol's default unless the user
-                                // has customized it (SMB wants a bare share name, others a "/" root).
-                                if (path == defaultPathFor(protocol = protocol)) {
-                                    path =
-                                        defaultPathFor(protocol = entry)
-                                }
-                                if (protocol == NetworkProtocol.SFTP &&
-                                    entry != NetworkProtocol.SFTP
-                                ) {
-                                    authentication = NetworkAuthentication.PASSWORD
-                                    privateKeyPassphrase = ""
-                                    hostKeyFingerprint = ""
-                                    if (selectedPrivateKey != null) {
-                                        onAction(AddConnectionAction.RemoveSelectedPrivateKey)
-                                    }
-                                }
-                                protocol = entry
-                            }
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            protocols.size,
-                        ),
-                        modifier = Modifier.tvFocusRing(
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                protocols.size,
-                            ),
-                        ),
-                    ) {
-                        Text(
-                            text = if (entry == NetworkProtocol.FTP) {
-                                stringResource(R.string.ftp_sftp)
-                            } else {
-                                entry.name
-                            },
-                        )
-                    }
-                }
-            }
-            if (protocol == NetworkProtocol.FTP || protocol == NetworkProtocol.SFTP) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.use_sftp),
-                        modifier = Modifier.weight(weight = 1f),
-                    )
-                    Switch(
-                        checked = protocol == NetworkProtocol.SFTP,
-                        onCheckedChange = { useSftp ->
-                            onChange {
-                                protocol =
-                                    if (useSftp) NetworkProtocol.SFTP else NetworkProtocol.FTP
-                                if (!useSftp) {
-                                    authentication = NetworkAuthentication.PASSWORD
-                                    privateKeyPassphrase = ""
-                                    hostKeyFingerprint = ""
-                                    if (selectedPrivateKey != null) {
-                                        onAction(AddConnectionAction.RemoveSelectedPrivateKey)
-                                    }
-                                }
-                            }
-                        },
-                        enabled = !isTesting,
-                    )
-                }
-            }
-
-            val moveToNext =
-                KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
-
-            NextOutlinedTextField(
-                value = name,
-                enabled = !isTesting,
-                onValueChange = { onChange { name = it } },
-                label = { Text(text = stringResource(R.string.connection_name)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = moveToNext,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            NextOutlinedTextField(
-                value = host,
-                enabled = !isTesting,
-                onValueChange = { newHost ->
-                    onChange {
-                        hostKeyFingerprint = fingerprintAfterEndpointEdit(
-                            protocol = protocol,
-                            previousValue = host,
-                            newValue = newHost,
-                            fingerprint = hostKeyFingerprint,
-                        )
-                        host = newHost
-                    }
-                },
-                label = { Text(text = stringResource(R.string.host)) },
-                supportingText = { Text(text = stringResource(R.string.network_host_format)) },
-                isError = hasHostScheme(host = host),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Next,
-                ),
-                keyboardActions = moveToNext,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            NextOutlinedTextField(
-                value = port,
-                enabled = !isTesting,
-                onValueChange = { input ->
-                    onChange {
-                        val newPort = input.filter { it.isDigit() }
-                        hostKeyFingerprint = fingerprintAfterEndpointEdit(
-                            protocol = protocol,
-                            previousValue = port,
-                            newValue = newPort,
-                            fingerprint = hostKeyFingerprint,
-                        )
-                        port = newPort
-                    }
-                },
-                label = {
-                    Text(
-                        text = stringResource(
-                            R.string.port_hint,
-                            protocol.defaultPort,
-                        ),
-                    )
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Number,
-                    imeAction = ImeAction.Next,
-                ),
-                keyboardActions = moveToNext,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            NextOutlinedTextField(
-                value = path,
-                enabled = !isTesting,
-                onValueChange = { onChange { path = it } },
-                label = { Text(text = stringResource(R.string.path_share)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = moveToNext,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            NextOutlinedTextField(
-                value = username,
-                enabled = !isTesting,
-                onValueChange = { onChange { username = it } },
-                label = { Text(text = stringResource(R.string.username)) },
-                supportingText = if (protocol == NetworkProtocol.SMB && username.isBlank()) {
-                    { Text(text = stringResource(R.string.smb_guest_access_hint)) }
-                } else {
-                    null
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                keyboardActions = moveToNext,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (protocol == NetworkProtocol.SFTP) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .consumeWindowInsets(padding)
+                    .imePadding()
+                    .verticalScroll(state = rememberScrollState())
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .padding(
+                        horizontal = 20.dp,
+                        vertical = 12.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
-                    text = stringResource(R.string.authentication),
+                    text = stringResource(R.string.protocol),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val methods = NetworkAuthentication.entries
-                    methods.forEachIndexed { index, method ->
-                        val shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            methods.size,
-                        )
+                    val protocols = listOf(
+                        NetworkProtocol.SMB,
+                        NetworkProtocol.FTP,
+                        NetworkProtocol.WEBDAV,
+                    )
+                    protocols.forEachIndexed { index, entry ->
                         SegmentedButton(
-                            selected = authentication == method,
+                            selected = if (entry == NetworkProtocol.FTP) {
+                                protocol == NetworkProtocol.FTP || protocol == NetworkProtocol.SFTP
+                            } else {
+                                protocol == entry
+                            },
                             enabled = !isTesting,
                             onClick = {
                                 onChange {
-                                    authentication = method
-                                    when (method) {
-                                        NetworkAuthentication.PASSWORD -> {
-                                            privateKeyPassphrase = ""
-                                            if (selectedPrivateKey != null) {
-                                                onAction(
-                                                    AddConnectionAction.RemoveSelectedPrivateKey,
-                                                )
-                                            }
-                                        }
-
-                                        NetworkAuthentication.SSH_KEY -> password = ""
+                                    // Keep the path in sync with the protocol's default unless the user
+                                    // has customized it (SMB wants a bare share name, others a "/" root).
+                                    if (path == defaultPathFor(protocol = protocol)) {
+                                        path =
+                                            defaultPathFor(protocol = entry)
                                     }
+                                    if (protocol == NetworkProtocol.SFTP &&
+                                        entry != NetworkProtocol.SFTP
+                                    ) {
+                                        authentication = NetworkAuthentication.PASSWORD
+                                        privateKeyPassphrase = ""
+                                        hostKeyFingerprint = ""
+                                        if (selectedPrivateKey != null) {
+                                            onAction(AddConnectionAction.RemoveSelectedPrivateKey)
+                                        }
+                                    }
+                                    protocol = entry
                                 }
                             },
-                            shape = shape,
-                            modifier = Modifier.tvFocusRing(shape = shape),
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                protocols.size,
+                            ),
+                            colors = segmentedColors,
+                            modifier = Modifier.tvFocusRing(
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = index,
+                                    protocols.size,
+                                ),
+                            ),
                         ) {
                             Text(
-                                text = stringResource(
-                                    id = if (method == NetworkAuthentication.PASSWORD) {
-                                        R.string.password
-                                    } else {
-                                        R.string.ssh_key
-                                    },
-                                ),
+                                text = if (entry == NetworkProtocol.FTP) {
+                                    stringResource(R.string.ftp_sftp)
+                                } else {
+                                    entry.name
+                                },
                             )
                         }
                     }
                 }
-            }
-
-            if (protocol != NetworkProtocol.SFTP ||
-                authentication == NetworkAuthentication.PASSWORD
-            ) {
-                NextOutlinedTextField(
-                    value = password,
-                    enabled = !isTesting,
-                    onValueChange = { onChange { password = it } },
-                    label = { Text(text = stringResource(R.string.password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            if (canSave) submit()
-                        },
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = { keyPicker.launch(input = arrayOf("*/*")) },
-                        enabled = !isTesting,
-                        modifier = Modifier.weight(weight = 1f),
+                if (protocol == NetworkProtocol.FTP || protocol == NetworkProtocol.SFTP) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringResource(
-                                id = if (activeKeyName.isBlank()) {
-                                    R.string.choose_private_key
-                                } else {
-                                    R.string.replace_private_key
-                                },
-                            ),
+                            text = stringResource(R.string.use_sftp),
+                            modifier = Modifier.weight(weight = 1f),
                         )
-                    }
-                    if (activeKeyName.isNotBlank()) {
-                        TextButton(
-                            enabled = !isTesting,
-                            onClick = {
-                                if (selectedPrivateKey != null) {
-                                    onAction(AddConnectionAction.RemoveSelectedPrivateKey)
-                                } else {
-                                    onChange { existingPrivateKeyRemoved = true }
+                        Switch(
+                            checked = protocol == NetworkProtocol.SFTP,
+                            onCheckedChange = { useSftp ->
+                                onChange {
+                                    protocol =
+                                        if (useSftp) NetworkProtocol.SFTP else NetworkProtocol.FTP
+                                    if (!useSftp) {
+                                        authentication = NetworkAuthentication.PASSWORD
+                                        privateKeyPassphrase = ""
+                                        hostKeyFingerprint = ""
+                                        if (selectedPrivateKey != null) {
+                                            onAction(AddConnectionAction.RemoveSelectedPrivateKey)
+                                        }
+                                    }
                                 }
                             },
-                        ) { Text(text = stringResource(R.string.remove_private_key)) }
+                            enabled = !isTesting,
+                        )
                     }
                 }
-                if (activeKeyName.isNotBlank()) {
-                    Text(
-                        text = selectedPrivateKey?.let {
-                            stringResource(
-                                R.string.selected_private_key,
-                                it.displayName,
-                            )
-                        } ?: stringResource(R.string.private_key_stored),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+
+                val moveToNext =
+                    KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) })
+
                 NextOutlinedTextField(
-                    value = privateKeyPassphrase,
+                    value = name,
                     enabled = !isTesting,
-                    onValueChange = { onChange { privateKeyPassphrase = it } },
-                    label = { Text(text = stringResource(R.string.private_key_passphrase)) },
+                    onValueChange = { onChange { name = it } },
+                    label = { Text(text = stringResource(R.string.connection_name)) },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            if (canSave) submit()
-                        },
-                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = moveToNext,
                     modifier = Modifier.fillMaxWidth(),
                 )
-            }
-            if (protocol == NetworkProtocol.WEBDAV) {
-                Row(
+                NextOutlinedTextField(
+                    value = host,
+                    enabled = !isTesting,
+                    onValueChange = { newHost ->
+                        onChange {
+                            hostKeyFingerprint = fingerprintAfterEndpointEdit(
+                                protocol = protocol,
+                                previousValue = host,
+                                newValue = newHost,
+                                fingerprint = hostKeyFingerprint,
+                            )
+                            host = newHost
+                        }
+                    },
+                    label = { Text(text = stringResource(R.string.host)) },
+                    supportingText = { Text(text = stringResource(R.string.network_host_format)) },
+                    isError = hasHostScheme(host = host),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = moveToNext,
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                )
+                NextOutlinedTextField(
+                    value = port,
+                    enabled = !isTesting,
+                    onValueChange = { input ->
+                        onChange {
+                            val newPort = input.filter { it.isDigit() }
+                            hostKeyFingerprint = fingerprintAfterEndpointEdit(
+                                protocol = protocol,
+                                previousValue = port,
+                                newValue = newPort,
+                                fingerprint = hostKeyFingerprint,
+                            )
+                            port = newPort
+                        }
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(
+                                R.string.port_hint,
+                                protocol.defaultPort,
+                            ),
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = moveToNext,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                NextOutlinedTextField(
+                    value = path,
+                    enabled = !isTesting,
+                    onValueChange = { onChange { path = it } },
+                    label = { Text(text = stringResource(R.string.path_share)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = moveToNext,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                NextOutlinedTextField(
+                    value = username,
+                    enabled = !isTesting,
+                    onValueChange = { onChange { username = it } },
+                    label = { Text(text = stringResource(R.string.username)) },
+                    supportingText = if (protocol == NetworkProtocol.SMB && username.isBlank()) {
+                        { Text(text = stringResource(R.string.smb_guest_access_hint)) }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    keyboardActions = moveToNext,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (protocol == NetworkProtocol.SFTP) {
                     Text(
-                        text = stringResource(R.string.use_https),
-                        modifier = Modifier.weight(weight = 1f),
+                        text = stringResource(R.string.authentication),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Switch(
-                        checked = useHttps,
-                        onCheckedChange = { onChange { useHttps = it } },
-                        enabled = !isTesting,
-                    )
-                }
-            }
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val methods = NetworkAuthentication.entries
+                        val removeSelectedPrivateKey = {
+                            onAction(AddConnectionAction.RemoveSelectedPrivateKey)
+                        }
+                        methods.forEachIndexed { index, method ->
+                            val shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                methods.size,
+                            )
+                            SegmentedButton(
+                                selected = authentication == method,
+                                enabled = !isTesting,
+                                onClick = {
+                                    onChange {
+                                        authentication = method
+                                        when (method) {
+                                            NetworkAuthentication.PASSWORD -> {
+                                                privateKeyPassphrase = ""
+                                                if (selectedPrivateKey != null) {
+                                                    removeSelectedPrivateKey()
+                                                }
+                                            }
 
-            (saveState as? SaveState.Error)?.let {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = it.message ?: stringResource(R.string.connection_failed),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    it.hostKeyMismatch?.let { mismatch ->
-                        SelectionContainer {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            NetworkAuthentication.SSH_KEY -> password = ""
+                                        }
+                                    }
+                                },
+                                shape = shape,
+                                colors = segmentedColors,
+                                modifier = Modifier.tvFocusRing(shape = shape),
+                            ) {
                                 Text(
                                     text = stringResource(
-                                        R.string.ssh_host_key_trusted_fingerprint,
-                                        mismatch.trustedFingerprint,
+                                        id = if (method == NetworkAuthentication.PASSWORD) {
+                                            R.string.password
+                                        } else {
+                                            R.string.ssh_key
+                                        },
                                     ),
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.ssh_host_key_presented_fingerprint,
-                                        mismatch.presentedFingerprint,
-                                    ),
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall,
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.size(4.dp))
-            Button(
-                onClick = { submit() },
-                enabled = canSave,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .tvFocusRing(shape = MaterialTheme.shapes.large),
-            ) {
-                if (isTesting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                if (protocol != NetworkProtocol.SFTP ||
+                    authentication == NetworkAuthentication.PASSWORD
+                ) {
+                    NextOutlinedTextField(
+                        value = password,
+                        enabled = !isTesting,
+                        onValueChange = { onChange { password = it } },
+                        label = { Text(text = stringResource(R.string.password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                if (canSave) submit()
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.size(8.dp))
-                    Text(text = stringResource(R.string.connecting))
                 } else {
-                    Text(text = stringResource(R.string.test_and_save))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = { keyPicker.launch(input = arrayOf("*/*")) },
+                            enabled = !isTesting,
+                            modifier = Modifier.weight(weight = 1f),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    id = if (activeKeyName.isBlank()) {
+                                        R.string.choose_private_key
+                                    } else {
+                                        R.string.replace_private_key
+                                    },
+                                ),
+                            )
+                        }
+                        if (activeKeyName.isNotBlank()) {
+                            TextButton(
+                                enabled = !isTesting,
+                                onClick = {
+                                    if (selectedPrivateKey != null) {
+                                        onAction(AddConnectionAction.RemoveSelectedPrivateKey)
+                                    } else {
+                                        onChange { existingPrivateKeyRemoved = true }
+                                    }
+                                },
+                            ) { Text(text = stringResource(R.string.remove_private_key)) }
+                        }
+                    }
+                    if (activeKeyName.isNotBlank()) {
+                        Text(
+                            text = selectedPrivateKey?.let {
+                                stringResource(
+                                    R.string.selected_private_key,
+                                    it.displayName,
+                                )
+                            } ?: stringResource(R.string.private_key_stored),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    NextOutlinedTextField(
+                        value = privateKeyPassphrase,
+                        enabled = !isTesting,
+                        onValueChange = { onChange { privateKeyPassphrase = it } },
+                        label = { Text(text = stringResource(R.string.private_key_passphrase)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                if (canSave) submit()
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (protocol == NetworkProtocol.WEBDAV) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.use_https),
+                            modifier = Modifier.weight(weight = 1f),
+                        )
+                        Switch(
+                            checked = useHttps,
+                            onCheckedChange = { onChange { useHttps = it } },
+                            enabled = !isTesting,
+                        )
+                    }
+                }
+
+                (saveState as? SaveState.Error)?.let {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = it.message ?: stringResource(R.string.connection_failed),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        it.hostKeyMismatch?.let { mismatch ->
+                            SelectionContainer {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ssh_host_key_trusted_fingerprint,
+                                            mismatch.trustedFingerprint,
+                                        ),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ssh_host_key_presented_fingerprint,
+                                            mismatch.presentedFingerprint,
+                                        ),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.size(4.dp))
+                Button(
+                    onClick = { submit() },
+                    enabled = canSave,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tvFocusRing(shape = MaterialTheme.shapes.large),
+                ) {
+                    if (isTesting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(Modifier.size(8.dp))
+                        Text(text = stringResource(R.string.connecting))
+                    } else {
+                        Text(text = stringResource(R.string.test_and_save))
+                    }
                 }
             }
         }

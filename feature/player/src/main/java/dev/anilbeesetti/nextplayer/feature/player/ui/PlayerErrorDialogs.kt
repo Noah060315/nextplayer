@@ -1,12 +1,12 @@
 package dev.anilbeesetti.nextplayer.feature.player.ui
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.PlaybackException
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
+import dev.anilbeesetti.nextplayer.core.ui.components.NextDialog
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderRecoveryState
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderRecoveryStatus
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderTrackType
@@ -28,12 +28,12 @@ internal fun PlayerErrorDialogs(
         unsupportedMode != null &&
         recoveryTrackType != null
     ) {
-        AlertDialog(
+        NextDialog(
             onDismissRequest = {
                 if (recoveryTrackType == DecoderTrackType.VIDEO) onTryDecoderFallback()
             },
             title = { Text(text = stringResource(coreUiR.string.decoder)) },
-            text = {
+            content = {
                 Text(
                     text = stringResource(
                         id = when (recoveryTrackType) {
@@ -62,10 +62,10 @@ internal fun PlayerErrorDialogs(
                 playbackError != null
             )
     if (showPlayerError) {
-        AlertDialog(
+        NextDialog(
             onDismissRequest = {},
             title = { Text(text = stringResource(coreUiR.string.error_playing_video)) },
-            text = {
+            content = {
                 Text(
                     text = playbackError?.message
                         ?: stringResource(

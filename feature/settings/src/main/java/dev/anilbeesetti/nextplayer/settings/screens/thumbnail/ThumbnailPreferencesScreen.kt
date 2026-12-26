@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.settings.screens.thumbnail
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import kotlin.math.abs
 
@@ -106,125 +110,132 @@ private fun ThumbnailPreferencesScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .verticalScroll(state = rememberScrollState())
-                .tvListFocus(focusRequester = listFocusRequester)
-                .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
-                .padding(horizontal = 16.dp),
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            ListSectionTitle(text = stringResource(id = R.string.thumbnail_generation_strategy))
-
             Column(
-                modifier = Modifier.selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = rememberScrollState())
+                    .tvListFocus(focusRequester = listFocusRequester)
+                    .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
+                    .padding(horizontal = 16.dp),
             ) {
-                SingleSelectablePreference(
-                    title = stringResource(id = R.string.first_frame),
-                    description = stringResource(id = R.string.first_frame_desc),
-                    selected =
-                        preferences.thumbnailGenerationStrategy ==
-                            ThumbnailGenerationStrategy.FIRST_FRAME,
-                    onClick = {
-                        if (preferences.thumbnailGenerationStrategy ==
-                            ThumbnailGenerationStrategy.FIRST_FRAME
-                        ) {
-                            return@SingleSelectablePreference
-                        }
-                        pendingChange = ThumbnailPreferenceChange.Strategy(
-                            ThumbnailGenerationStrategy.FIRST_FRAME,
-                        )
-                    },
-                    isFirstItem = true,
-                )
-                SingleSelectablePreference(
-                    title = stringResource(id = R.string.frame_at_position),
-                    description = stringResource(id = R.string.frame_at_position_desc),
-                    selected =
-                        preferences.thumbnailGenerationStrategy ==
-                            ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE,
-                    onClick = {
-                        if (preferences.thumbnailGenerationStrategy ==
-                            ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE
-                        ) {
-                            return@SingleSelectablePreference
-                        }
-                        pendingChange = ThumbnailPreferenceChange.Strategy(
-                            ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE,
-                        )
-                    },
-                )
-                SingleSelectablePreference(
-                    title = stringResource(id = R.string.hybrid),
-                    description = stringResource(id = R.string.hybrid_desc),
-                    selected =
-                        preferences.thumbnailGenerationStrategy ==
-                            ThumbnailGenerationStrategy.HYBRID,
-                    onClick = {
-                        if (preferences.thumbnailGenerationStrategy ==
-                            ThumbnailGenerationStrategy.HYBRID
-                        ) {
-                            return@SingleSelectablePreference
-                        }
-                        pendingChange =
-                            ThumbnailPreferenceChange.Strategy(ThumbnailGenerationStrategy.HYBRID)
-                    },
-                    isLastItem = true,
-                )
-            }
+                ListSectionTitle(text = stringResource(id = R.string.thumbnail_generation_strategy))
 
-            PreferenceSlider(
-                enabled =
-                    preferences.thumbnailGenerationStrategy !=
-                        ThumbnailGenerationStrategy.FIRST_FRAME,
-                modifier = Modifier.padding(vertical = 16.dp),
-                title = stringResource(R.string.frame_position),
-                description = stringResource(
-                    R.string.frame_position_value,
-                    frameSliderValue,
-                ),
-                icon = NextIcons.Frame,
-                value = frameSliderValue,
-                valueRange = 0f..100f,
-                isFirstItem = true,
-                isLastItem = true,
-                onValueChange = { frameSliderValue = it },
-                onValueChangeFinished = {
-                    val newPosition = frameSliderValue / 100f
-                    if (abs(x = newPosition - preferences.thumbnailFramePosition) > 0.0001f) {
-                        pendingChange =
-                            ThumbnailPreferenceChange.FramePosition(position = newPosition)
-                    }
-                },
-                trailingContent = {
-                    FilledIconButton(
-                        enabled =
-                            preferences.thumbnailGenerationStrategy !=
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    SingleSelectablePreference(
+                        title = stringResource(id = R.string.first_frame),
+                        description = stringResource(id = R.string.first_frame_desc),
+                        selected =
+                            preferences.thumbnailGenerationStrategy ==
                                 ThumbnailGenerationStrategy.FIRST_FRAME,
                         onClick = {
-                            val defaultPosition =
-                                ApplicationPreferences.DEFAULT_THUMBNAIL_FRAME_POSITION
-                            if (abs(x = defaultPosition - preferences.thumbnailFramePosition) >
-                                0.0001f
+                            if (preferences.thumbnailGenerationStrategy ==
+                                ThumbnailGenerationStrategy.FIRST_FRAME
                             ) {
-                                frameSliderValue = defaultPosition * 100f
-                                pendingChange = ThumbnailPreferenceChange.FramePosition(
-                                    position = defaultPosition,
-                                )
+                                return@SingleSelectablePreference
                             }
+                            pendingChange = ThumbnailPreferenceChange.Strategy(
+                                ThumbnailGenerationStrategy.FIRST_FRAME,
+                            )
                         },
-                    ) {
-                        Icon(
-                            imageVector = NextIcons.History,
-                            contentDescription = stringResource(
-                                id = R.string.reset_seek_sensitivity,
-                            ),
-                        )
-                    }
-                },
-            )
+                        isFirstItem = true,
+                    )
+                    SingleSelectablePreference(
+                        title = stringResource(id = R.string.frame_at_position),
+                        description = stringResource(id = R.string.frame_at_position_desc),
+                        selected =
+                            preferences.thumbnailGenerationStrategy ==
+                                ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE,
+                        onClick = {
+                            if (preferences.thumbnailGenerationStrategy ==
+                                ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE
+                            ) {
+                                return@SingleSelectablePreference
+                            }
+                            pendingChange = ThumbnailPreferenceChange.Strategy(
+                                ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE,
+                            )
+                        },
+                    )
+                    SingleSelectablePreference(
+                        title = stringResource(id = R.string.hybrid),
+                        description = stringResource(id = R.string.hybrid_desc),
+                        selected =
+                            preferences.thumbnailGenerationStrategy ==
+                                ThumbnailGenerationStrategy.HYBRID,
+                        onClick = {
+                            if (preferences.thumbnailGenerationStrategy ==
+                                ThumbnailGenerationStrategy.HYBRID
+                            ) {
+                                return@SingleSelectablePreference
+                            }
+                            pendingChange = ThumbnailPreferenceChange.Strategy(
+                                ThumbnailGenerationStrategy.HYBRID,
+                            )
+                        },
+                        isLastItem = true,
+                    )
+                }
+
+                PreferenceSlider(
+                    enabled =
+                        preferences.thumbnailGenerationStrategy !=
+                            ThumbnailGenerationStrategy.FIRST_FRAME,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    title = stringResource(R.string.frame_position),
+                    description = stringResource(
+                        R.string.frame_position_value,
+                        frameSliderValue,
+                    ),
+                    icon = NextIcons.Frame,
+                    value = frameSliderValue,
+                    valueRange = 0f..100f,
+                    isFirstItem = true,
+                    isLastItem = true,
+                    onValueChange = { frameSliderValue = it },
+                    onValueChangeFinished = {
+                        val newPosition = frameSliderValue / 100f
+                        if (abs(x = newPosition - preferences.thumbnailFramePosition) > 0.0001f) {
+                            pendingChange =
+                                ThumbnailPreferenceChange.FramePosition(position = newPosition)
+                        }
+                    },
+                    trailingContent = {
+                        FilledIconButton(
+                            enabled =
+                                preferences.thumbnailGenerationStrategy !=
+                                    ThumbnailGenerationStrategy.FIRST_FRAME,
+                            onClick = {
+                                val defaultPosition =
+                                    ApplicationPreferences.DEFAULT_THUMBNAIL_FRAME_POSITION
+                                if (abs(x = defaultPosition - preferences.thumbnailFramePosition) >
+                                    0.0001f
+                                ) {
+                                    frameSliderValue = defaultPosition * 100f
+                                    pendingChange = ThumbnailPreferenceChange.FramePosition(
+                                        position = defaultPosition,
+                                    )
+                                }
+                            },
+                        ) {
+                            Icon(
+                                imageVector = NextIcons.History,
+                                contentDescription = stringResource(
+                                    id = R.string.reset_seek_sensitivity,
+                                ),
+                            )
+                        }
+                    },
+                )
+            }
         }
 
         pendingChange?.let { change ->

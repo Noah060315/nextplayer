@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -33,7 +34,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
@@ -79,44 +82,53 @@ private fun FolderPreferencesScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        when (state.foldersDataState) {
-            is DataState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues = innerPadding),
-                ) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
-            }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
+        ) {
+            when (state.foldersDataState) {
+                is DataState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = innerPadding.calculateBottomPadding()),
+                    ) { CircularProgressIndicator(modifier = Modifier.align(Alignment.Center)) }
+                }
 
-            is DataState.Success -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                        .tvListFocus(focusRequester = listFocusRequester),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 16.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                ) {
-                    itemsIndexed(state.foldersDataState.value) { index, folder ->
-                        SelectablePreference(
-                            title = folder.name,
-                            description = folder.path,
-                            selected = folder.path in state.preferences.excludeFolders,
-                            onClick = {
-                                onAction(FolderPreferencesUiEvent.UpdateExcludeList(folder.path))
-                            },
-                            isFirstItem = index == 0,
-                            isLastItem = index == state.foldersDataState.value.lastIndex,
-                        )
+                is DataState.Success -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .tvListFocus(focusRequester = listFocusRequester),
+                        contentPadding = PaddingValues(
+                            top = 12.dp,
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                    ) {
+                        itemsIndexed(state.foldersDataState.value) { index, folder ->
+                            SelectablePreference(
+                                title = folder.name,
+                                description = folder.path,
+                                selected = folder.path in state.preferences.excludeFolders,
+                                onClick = {
+                                    onAction(
+                                        FolderPreferencesUiEvent.UpdateExcludeList(folder.path),
+                                    )
+                                },
+                                isFirstItem = index == 0,
+                                isLastItem = index == state.foldersDataState.value.lastIndex,
+                            )
+                        }
                     }
                 }
-            }
 
-            is DataState.Error -> Unit
+                is DataState.Error -> Unit
+            }
         }
     }
 }

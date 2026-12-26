@@ -2,7 +2,6 @@ package dev.anilbeesetti.nextplayer.feature.more.screens.more
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,11 +31,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +60,10 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.more.components.HistoryEmptyState
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.VideoGridItem
 
@@ -91,27 +95,23 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                 fontWeight = FontWeight.Bold,
             )
         },
-        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
-        val glass = dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass.current
+        val glass = LocalFrostedGlass.current
+        val quickActionColors = if (glass.isEnabled) {
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            )
+        } else {
+            ButtonDefaults.filledTonalButtonColors()
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        topEnd = 24.dp,
-                    ),
-                )
-                .background(
-                    if (glass.isEnabled) {
-                        glass.containerGlass
-                    } else {
-                        MaterialTheme.colorScheme.background
-                    },
-                ),
+                .frostedPageContainer(),
         ) {
             Column(
                 modifier = Modifier
@@ -134,7 +134,16 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                     maxItemsInEachRow = 2,
                 ) {
                     FilledTonalButton(
-                        modifier = Modifier.weight(weight = 1f).tvFocusRing(),
+                        modifier = Modifier
+                            .weight(weight = 1f)
+                            .thenIf(condition = glass.isEnabled) {
+                                frostedGlassSurface(
+                                    shape = CircleShape,
+                                    palette = glass,
+                                )
+                            }
+                            .tvFocusRing(),
+                        colors = quickActionColors,
                         onClick = { onAction(MoreAction.OpenVault) },
                     ) {
                         Icon(
@@ -146,7 +155,16 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                         Text(text = stringResource(R.string.vault))
                     }
                     FilledTonalButton(
-                        modifier = Modifier.weight(weight = 1f).tvFocusRing(),
+                        modifier = Modifier
+                            .weight(weight = 1f)
+                            .thenIf(condition = glass.isEnabled) {
+                                frostedGlassSurface(
+                                    shape = CircleShape,
+                                    palette = glass,
+                                )
+                            }
+                            .tvFocusRing(),
+                        colors = quickActionColors,
                         onClick = { filePicker.launch(input = "video/*") },
                     ) {
                         Icon(
@@ -159,7 +177,16 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                     }
                     if (MediaOperationsService.supportsTrash()) {
                         FilledTonalButton(
-                            modifier = Modifier.weight(weight = 1f).tvFocusRing(),
+                            modifier = Modifier
+                                .weight(weight = 1f)
+                                .thenIf(condition = glass.isEnabled) {
+                                    frostedGlassSurface(
+                                        shape = CircleShape,
+                                        palette = glass,
+                                    )
+                                }
+                                .tvFocusRing(),
+                            colors = quickActionColors,
                             onClick = { onAction(MoreAction.OpenTrash) },
                         ) {
                             Icon(

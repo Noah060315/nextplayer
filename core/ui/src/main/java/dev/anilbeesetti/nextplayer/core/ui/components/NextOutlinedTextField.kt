@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 
 /** On TV, focus selects the field; a remote click starts editing. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -50,7 +51,7 @@ fun NextOutlinedTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     singleLine: Boolean = false,
     shape: Shape = OutlinedTextFieldDefaults.shape,
-    colors: TextFieldColors = OutlinedTextFieldDefaults.colors(),
+    colors: TextFieldColors = defaultNextOutlinedTextFieldColors(),
 ) {
     val isTv = LocalContext.current.isTelevision
     val focusManager = LocalFocusManager.current
@@ -118,4 +119,33 @@ fun NextOutlinedTextField(
         shape = shape,
         colors = colors,
     )
+}
+
+@Composable
+private fun defaultNextOutlinedTextFieldColors(): TextFieldColors {
+    val glass = LocalFrostedGlass.current
+    return if (glass.isEnabled) {
+        OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = glass.cardGlass.copy(
+                alpha = (glass.cardGlass.alpha * 0.8f).coerceIn(
+                    0.18f,
+                    0.75f,
+                ),
+            ),
+            unfocusedContainerColor = glass.cardGlass.copy(
+                alpha = (glass.cardGlass.alpha * 0.55f).coerceIn(
+                    0.12f,
+                    0.6f,
+                ),
+            ),
+            unfocusedBorderColor = glass.borderHighlight.copy(
+                alpha = (glass.borderHighlight.alpha * 0.8f).coerceIn(
+                    0.25f,
+                    0.85f,
+                ),
+            ),
+        )
+    } else {
+        OutlinedTextFieldDefaults.colors()
+    }
 }

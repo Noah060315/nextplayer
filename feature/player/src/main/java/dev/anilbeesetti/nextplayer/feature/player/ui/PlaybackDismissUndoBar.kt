@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
 @Composable
 internal fun PlaybackDismissUndoBar(
@@ -72,16 +75,29 @@ internal fun PlaybackDismissUndoBar(
             ),
         )
     }
+    val glass = LocalFrostedGlass.current
     val fill = MaterialTheme.colorScheme.primary.copy(alpha = .22f)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Surface(
-        modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("playback_undo_pill")
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .frostedGlassSurface(
+                shape = CircleShape,
+                palette = glass,
+                chrome = true,
+            )
+            .testTag("playback_undo_pill")
             .semantics {
                 if (enabled) liveRegion = LiveRegionMode.Polite else hideFromAccessibility()
             },
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 4.dp,
+        color = if (glass.isEnabled) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        shadowElevation = if (glass.isEnabled) 0.dp else 4.dp,
     ) {
         Box(propagateMinConstraints = true) {
             Row(

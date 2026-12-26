@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -142,10 +143,24 @@ internal fun MediaSelectionScaffold(
                 NextTopAppBar(
                     title = {},
                     navigationIcon = {
+                        val glass = LocalFrostedGlass.current
                         Row(
                             modifier = Modifier
-                                .clip(shape = CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .then(
+                                    if (glass.isEnabled) {
+                                        Modifier.frostedGlassSurface(
+                                            shape = CircleShape,
+                                            palette = glass,
+                                            strong = true,
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(shape = CircleShape)
+                                            .background(
+                                                MaterialTheme.colorScheme.secondaryContainer,
+                                            )
+                                    },
+                                )
                                 .clickable { selectionManager.exitSelectionMode() }
                                 .padding(8.dp)
                                 .padding(end = 8.dp),
@@ -361,10 +376,19 @@ private fun TransferProgressDialog(
         onDismissRequest = onCancel,
         properties = DialogProperties(dismissOnClickOutside = false),
     ) {
+        val glass = LocalFrostedGlass.current
+        val shape = RoundedCornerShape(28.dp)
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = if (LocalFrostedGlass.current.isEnabled) {
-                LocalFrostedGlass.current.modalGlass
+            modifier = Modifier.thenIf(condition = glass.isEnabled) {
+                frostedGlassSurface(
+                    shape = shape,
+                    palette = glass,
+                    fillOverride = glass.modalGlass,
+                )
+            },
+            shape = shape,
+            color = if (glass.isEnabled) {
+                Color.Transparent
             } else {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             },
@@ -639,17 +663,27 @@ private fun SetupVaultPinDialog(onDismiss: () -> Unit, onPinConfirmed: (String) 
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = !isTv),
     ) {
+        val glass = LocalFrostedGlass.current
+        val shape = MaterialTheme.shapes.extraLarge
         Surface(
-            modifier = if (isTv) {
-                Modifier.fillMaxWidth(
-                    fraction = 0.72f,
+            modifier = (
+                if (isTv) {
+                    Modifier.fillMaxWidth(
+                        fraction = 0.72f,
+                    )
+                } else {
+                    Modifier.fillMaxWidth()
+                }
+                ).thenIf(condition = glass.isEnabled) {
+                frostedGlassSurface(
+                    shape = shape,
+                    palette = glass,
+                    fillOverride = glass.modalGlass,
                 )
-            } else {
-                Modifier.fillMaxWidth()
             },
-            shape = MaterialTheme.shapes.extraLarge,
-            color = if (LocalFrostedGlass.current.isEnabled) {
-                LocalFrostedGlass.current.modalGlass
+            shape = shape,
+            color = if (glass.isEnabled) {
+                Color.Transparent
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
             },
@@ -721,10 +755,21 @@ private fun SetupPinHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Lock icon — matches the vault PIN screen's icon box
+        val glass = LocalFrostedGlass.current
         Box(
             modifier = Modifier
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(
+                    if (glass.isEnabled) {
+                        Modifier.frostedGlassSurface(
+                            shape = MaterialTheme.shapes.large,
+                            palette = glass,
+                        )
+                    } else {
+                        Modifier
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    },
+                )
                 .padding(20.dp),
             contentAlignment = Alignment.Center,
         ) {

@@ -26,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedModalContainerColor
 import dev.anilbeesetti.nextplayer.feature.player.extensions.getName
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberTracksState
 import dev.anilbeesetti.nextplayer.feature.player.ui.RadioButtonRow
@@ -42,6 +43,7 @@ internal fun PlaybackTracksSheet(player: Player, trackType: Int, onDismiss: () -
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = frostedModalContainerColor(),
     ) {
         val isTv = LocalContext.current.isTelevision
         val initialFocus = remember { FocusRequester() }

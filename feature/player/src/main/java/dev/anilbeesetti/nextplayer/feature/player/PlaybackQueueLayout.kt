@@ -51,6 +51,8 @@ import androidx.compose.ui.util.lerp
 import androidx.media3.common.Player
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 import dev.anilbeesetti.nextplayer.feature.player.state.PlaybackSnapshot
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberPlaylistState
 import dev.anilbeesetti.nextplayer.feature.player.ui.PlaybackQueueContent
@@ -271,35 +273,48 @@ internal fun QueuePanel(
     val queue = rememberPlaylistState(player)
     val drag = rememberDraggableState { sheet.dragBy(it) }
     val connection = remember(sheet) { QueueScrollConnection(sheet) }
+    val glass = LocalFrostedGlass.current
+    val panelShape = RoundedCornerShape(
+        topStart = 28.dp,
+        topEnd = 28.dp,
+    )
     Surface(
         // The panel always reaches the bottom, so its last rows and Undo stay on screen.
-        modifier.layout { measurable, constraints ->
-            val top = sheet.panelTop.roundToInt().coerceIn(
-                0,
-                constraints.maxHeight,
-            )
-            val placeable = measurable.measure(
-                Constraints.fixed(
-                    constraints.maxWidth,
-                    constraints.maxHeight - top + bottomInsetPx,
-                ),
-            )
-            layout(
-                constraints.maxWidth,
-                constraints.maxHeight,
-            ) {
-                placeable.place(
+        modifier
+            .layout { measurable, constraints ->
+                val top = sheet.panelTop.roundToInt().coerceIn(
                     0,
-                    top,
+                    constraints.maxHeight,
                 )
+                val placeable = measurable.measure(
+                    Constraints.fixed(
+                        constraints.maxWidth,
+                        constraints.maxHeight - top + bottomInsetPx,
+                    ),
+                )
+                layout(
+                    constraints.maxWidth,
+                    constraints.maxHeight,
+                ) {
+                    placeable.place(
+                        0,
+                        top,
+                    )
+                }
             }
-        }.testTag("playback_queue"),
-        shape = RoundedCornerShape(
-            topStart = 28.dp,
-            topEnd = 28.dp,
-        ),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 6.dp,
+            .frostedGlassSurface(
+                shape = panelShape,
+                palette = glass,
+                fillOverride = glass.modalGlass,
+            )
+            .testTag("playback_queue"),
+        shape = panelShape,
+        color = if (glass.isEnabled) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        shadowElevation = if (glass.isEnabled) 0.dp else 6.dp,
     ) {
         Column {
             Column(

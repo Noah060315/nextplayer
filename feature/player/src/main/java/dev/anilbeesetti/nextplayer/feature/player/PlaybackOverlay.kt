@@ -66,6 +66,7 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
@@ -98,6 +99,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 import dev.anilbeesetti.nextplayer.feature.player.service.CustomCommands
 import dev.anilbeesetti.nextplayer.feature.player.service.EXTRA_WATCH_VIDEO
 import dev.anilbeesetti.nextplayer.feature.player.service.PlaybackConnection
@@ -586,7 +589,17 @@ internal fun PlaybackOverlayContent(
             },
         )
         if (!isCollapsed || expanded || dragging) {
+            val glass = LocalFrostedGlass.current
             val sheetColor = MaterialTheme.colorScheme.primaryContainer
+            val frostedFill = if (glass.isEnabled) {
+                colorLerp(
+                    glass.strongGlass,
+                    sheetColor.copy(alpha = glass.strongGlass.alpha.coerceAtLeast(0.76f)),
+                    0.55f,
+                )
+            } else {
+                null
+            }
             Box(
                 Modifier
                     .layout { measurable, constraints ->
@@ -615,9 +628,20 @@ internal fun PlaybackOverlayContent(
                             ),
                         )
                         clip = true
-                        shadowElevation = 3.dp.toPx()
+                        shadowElevation = if (glass.isEnabled) 0f else 3.dp.toPx()
                     }
-                    .background(sheetColor)
+                    .then(
+                        if (glass.isEnabled) {
+                            Modifier.frostedGlassSurface(
+                                shape = RectangleShape,
+                                palette = glass,
+                                borderWidth = 0.dp,
+                                fillOverride = frostedFill,
+                            )
+                        } else {
+                            Modifier.background(sheetColor)
+                        },
+                    )
                     .testTag("playback_sheet")
                     .draggable(
                         dragState,

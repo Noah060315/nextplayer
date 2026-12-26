@@ -10,6 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
@@ -64,9 +66,14 @@ import dev.anilbeesetti.nextplayer.core.ui.components.ListSectionTitle
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequester
+import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import kotlinx.coroutines.launch
 
@@ -123,96 +130,102 @@ private fun AboutPreferencesScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .verticalScroll(state = rememberScrollState())
-                .tvListFocus(focusRequester = listFocusRequester)
-                .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
-                .padding(horizontal = 16.dp)
-                .padding(vertical = 16.dp),
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            AboutApp(
-                appVersion = state.appVersion,
-                onGithubClick = {
-                    uriHandler.openUriOrShowToast(
-                        uri = GITHUB_URL,
-                        context = context,
-                    )
-                },
-                onLibrariesClick = { onAction(AboutPreferencesAction.OpenLibraries) },
-            )
-            ListSectionTitle(text = stringResource(id = R.string.donate))
             Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = rememberScrollState())
+                    .tvListFocus(focusRequester = listFocusRequester)
+                    .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
+                    .padding(horizontal = 16.dp)
+                    .padding(vertical = 16.dp),
             ) {
-                ClickablePreferenceItem(
-                    title = stringResource(R.string.github_sponsors),
-                    description = stringResource(
-                        R.string.support_the_developer_on,
-                        stringResource(R.string.github_sponsors),
-                    ),
-                    icon = ImageVector.vectorResource(R.drawable.ic_github),
-                    onClick = {
+                AboutApp(
+                    appVersion = state.appVersion,
+                    onGithubClick = {
                         uriHandler.openUriOrShowToast(
-                            uri = GITHUB_SPONSORS_URL,
+                            uri = GITHUB_URL,
                             context = context,
                         )
                     },
-                    isFirstItem = true,
+                    onLibrariesClick = { onAction(AboutPreferencesAction.OpenLibraries) },
                 )
-                ClickablePreferenceItem(
-                    title = stringResource(R.string.kofi),
-                    description = stringResource(
-                        R.string.support_the_developer_on,
-                        stringResource(R.string.kofi),
-                    ),
-                    icon = ImageVector.vectorResource(R.drawable.ic_kofi),
-                    onClick = {
-                        uriHandler.openUriOrShowToast(
-                            uri = KOFI_URL,
-                            context = context,
-                        )
-                    },
-                )
-                ClickablePreferenceItem(
-                    title = stringResource(R.string.paypal),
-                    description = stringResource(
-                        R.string.support_the_developer_on,
-                        stringResource(R.string.paypal),
-                    ),
-                    icon = ImageVector.vectorResource(R.drawable.ic_paypal),
-                    onClick = {
-                        uriHandler.openUriOrShowToast(
-                            uri = PAYPAL_URL,
-                            context = context,
-                        )
-                    },
-                )
-                ClickablePreferenceItem(
-                    title = stringResource(R.string.upi),
-                    description = UPI_ID,
-                    icon = ImageVector.vectorResource(R.drawable.ic_upi),
-                    onClick = {
-                        scope.launch {
-                            clipboard.setClipEntry(
-                                clipEntry = ClipEntry(
-                                    ClipData.newPlainText(
-                                        "text",
-                                        UPI_ID,
-                                    ),
-                                ),
+                ListSectionTitle(text = stringResource(id = R.string.donate))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    ClickablePreferenceItem(
+                        title = stringResource(R.string.github_sponsors),
+                        description = stringResource(
+                            R.string.support_the_developer_on,
+                            stringResource(R.string.github_sponsors),
+                        ),
+                        icon = ImageVector.vectorResource(R.drawable.ic_github),
+                        onClick = {
+                            uriHandler.openUriOrShowToast(
+                                uri = GITHUB_SPONSORS_URL,
+                                context = context,
                             )
-                            Toast.makeText(
-                                context,
-                                "copied to clipboard",
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    },
-                    isLastItem = true,
-                )
+                        },
+                        isFirstItem = true,
+                    )
+                    ClickablePreferenceItem(
+                        title = stringResource(R.string.kofi),
+                        description = stringResource(
+                            R.string.support_the_developer_on,
+                            stringResource(R.string.kofi),
+                        ),
+                        icon = ImageVector.vectorResource(R.drawable.ic_kofi),
+                        onClick = {
+                            uriHandler.openUriOrShowToast(
+                                uri = KOFI_URL,
+                                context = context,
+                            )
+                        },
+                    )
+                    ClickablePreferenceItem(
+                        title = stringResource(R.string.paypal),
+                        description = stringResource(
+                            R.string.support_the_developer_on,
+                            stringResource(R.string.paypal),
+                        ),
+                        icon = ImageVector.vectorResource(R.drawable.ic_paypal),
+                        onClick = {
+                            uriHandler.openUriOrShowToast(
+                                uri = PAYPAL_URL,
+                                context = context,
+                            )
+                        },
+                    )
+                    ClickablePreferenceItem(
+                        title = stringResource(R.string.upi),
+                        description = UPI_ID,
+                        icon = ImageVector.vectorResource(R.drawable.ic_upi),
+                        onClick = {
+                            scope.launch {
+                                clipboard.setClipEntry(
+                                    clipEntry = ClipEntry(
+                                        ClipData.newPlainText(
+                                            "text",
+                                            UPI_ID,
+                                        ),
+                                    ),
+                                )
+                                Toast.makeText(
+                                    context,
+                                    "copied to clipboard",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                        isLastItem = true,
+                    )
+                }
             }
         }
     }
@@ -241,6 +254,8 @@ fun AboutApp(
         ),
     )
     val cornerRadius = 24.dp
+    val cardShape = RoundedCornerShape(cornerRadius)
+    val glass = LocalFrostedGlass.current
 
     Column(
         modifier = modifier
@@ -248,14 +263,22 @@ fun AboutApp(
                 vertical = 16.dp,
                 horizontal = 8.dp,
             )
+            .thenIf(condition = glass.isEnabled) {
+                frostedGlassSurface(
+                    shape = cardShape,
+                    palette = glass,
+                    strong = true,
+                )
+            }
             .drawWithCache {
                 val cx = size.width - size.width * fraction
                 val cy = size.height * fraction
+                val gradientAlpha = if (glass.isEnabled) 0.42f else 1f
 
                 val gradient = Brush.radialGradient(
                     colors = listOf(
-                        colorPrimary,
-                        colorTertiary,
+                        colorPrimary.copy(alpha = gradientAlpha),
+                        colorTertiary.copy(alpha = gradientAlpha),
                     ),
                     center = Offset(
                         x = cx,

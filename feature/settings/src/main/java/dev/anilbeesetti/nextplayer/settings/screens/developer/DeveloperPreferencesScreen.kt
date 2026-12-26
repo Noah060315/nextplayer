@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.settings.screens.developer
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,6 +38,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
@@ -76,25 +80,32 @@ internal fun DeveloperPreferencesScreenContent(
             )
         },
     ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
-                .verticalScroll(rememberScrollState())
-                .tvListFocus(focusRequester)
-                .padding(bottom = padding.calculateBottomPadding() + 16.dp)
-                .padding(horizontal = 16.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            ArtworkStylePreference(
-                title = stringResource(R.string.controls_artwork_style),
-                tag = "controls_artwork_style",
-                selected = preferences.controlsArtworkStyle,
-                onSelect = { onAction(DeveloperPreferencesEvent.ControlsArtwork(it)) },
-            )
-            ArtworkStylePreference(
-                title = stringResource(R.string.queue_artwork_style),
-                tag = "queue_artwork_style",
-                selected = preferences.queueArtworkStyle,
-                onSelect = { onAction(DeveloperPreferencesEvent.QueueArtwork(it)) },
-            )
+            Column(
+                Modifier.fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .tvListFocus(focusRequester)
+                    .padding(bottom = padding.calculateBottomPadding() + 16.dp)
+                    .padding(horizontal = 16.dp),
+            ) {
+                ArtworkStylePreference(
+                    title = stringResource(R.string.controls_artwork_style),
+                    tag = "controls_artwork_style",
+                    selected = preferences.controlsArtworkStyle,
+                    onSelect = { onAction(DeveloperPreferencesEvent.ControlsArtwork(it)) },
+                )
+                ArtworkStylePreference(
+                    title = stringResource(R.string.queue_artwork_style),
+                    tag = "queue_artwork_style",
+                    selected = preferences.queueArtworkStyle,
+                    onSelect = { onAction(DeveloperPreferencesEvent.QueueArtwork(it)) },
+                )
+            }
         }
     }
 }

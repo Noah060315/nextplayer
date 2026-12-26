@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -42,6 +41,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircularProgressBar
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.VideoListItem
@@ -124,19 +125,7 @@ internal fun TrashScreenContent(state: TrashUiState, onAction: (TrashAction) -> 
             modifier = Modifier
                 .fillMaxSize()
                 .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        topEnd = 24.dp,
-                    ),
-                )
-                .background(
-                    if (LocalFrostedGlass.current.isEnabled) {
-                        LocalFrostedGlass.current.containerGlass
-                    } else {
-                        MaterialTheme.colorScheme.background
-                    },
-                ),
+                .frostedPageContainer(),
         ) {
             when (val videos = state.videos) {
                 DataState.Loading -> CenterCircularProgressBar()
@@ -226,10 +215,21 @@ private fun TrashEmptyState() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val glass = LocalFrostedGlass.current
         Box(
             modifier = Modifier
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(
+                    if (glass.isEnabled) {
+                        Modifier.frostedGlassSurface(
+                            shape = MaterialTheme.shapes.large,
+                            palette = glass,
+                        )
+                    } else {
+                        Modifier
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    },
+                )
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {

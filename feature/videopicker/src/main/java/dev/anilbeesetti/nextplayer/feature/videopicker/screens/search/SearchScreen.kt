@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -72,12 +69,15 @@ import dev.anilbeesetti.nextplayer.core.ui.components.NextSegmentedListItem
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.RestorableFocusState
 import dev.anilbeesetti.nextplayer.core.ui.components.rememberRestorableFocusState
+import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.extensions.plus
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.FolderItem
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.MediaView
 import dev.anilbeesetti.nextplayer.feature.videopicker.screens.mediapicker.MediaPickerAction
@@ -162,11 +162,18 @@ internal fun SearchScreenContent(
         topBar = {
             NextTopAppBar(
                 title = {
+                    val glass = LocalFrostedGlass.current
                     NextOutlinedTextField(
                         value = state.query,
                         onValueChange = { onAction(SearchUiEvent.OnQueryChange(query = it)) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .thenIf(condition = glass.isEnabled) {
+                                frostedGlassSurface(
+                                    shape = CircleShape,
+                                    palette = glass,
+                                )
+                            }
                             .focusRequester(focusRequester = focusRequester)
                             .onFocusChanged { isSearchFocused = it.hasFocus }
                             .tvFocusRing(shape = CircleShape),
@@ -211,6 +218,8 @@ internal fun SearchScreenContent(
                             focusedBorderColor = Color.Transparent,
                             errorBorderColor = Color.Transparent,
                             disabledBorderColor = Color.Transparent,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
                         ),
                     )
                 },
@@ -236,19 +245,7 @@ internal fun SearchScreenContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(
-                        shape = RoundedCornerShape(
-                            topStart = 24.dp,
-                            topEnd = 24.dp,
-                        ),
-                    )
-                    .background(
-                        if (LocalFrostedGlass.current.isEnabled) {
-                            LocalFrostedGlass.current.containerGlass
-                        } else {
-                            MaterialTheme.colorScheme.background
-                        },
-                    ),
+                    .frostedPageContainer(),
             ) {
                 val updatedScaffoldPadding = scaffoldPadding.copy(
                     top = 0.dp,

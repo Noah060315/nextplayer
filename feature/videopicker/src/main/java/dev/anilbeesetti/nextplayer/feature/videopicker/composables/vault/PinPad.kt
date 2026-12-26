@@ -37,6 +37,8 @@ import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.ui.components.requestFocusUntilLanded
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 import dev.anilbeesetti.nextplayer.feature.videopicker.screens.vault.VAULT_PIN_LENGTH
 
 /**
@@ -173,6 +175,7 @@ private fun PinKey(
     label: String,
     onClick: () -> Unit,
 ) {
+    val glass = LocalFrostedGlass.current
     Column(
         modifier = modifier
             .aspectRatio(ratio = 1.4f)
@@ -180,8 +183,18 @@ private fun PinKey(
                 isTv = isTv,
                 shape = MaterialTheme.shapes.large,
             )
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(
+                if (glass.isEnabled) {
+                    Modifier.frostedGlassSurface(
+                        shape = MaterialTheme.shapes.large,
+                        palette = glass,
+                    )
+                } else {
+                    Modifier
+                        .clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                },
+            )
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -197,6 +210,7 @@ private fun PinKey(
 
 @Composable
 private fun PinKeyIcon(modifier: Modifier = Modifier, isTv: Boolean = false, onClick: () -> Unit) {
+    val glass = LocalFrostedGlass.current
     Column(
         modifier = modifier
             .aspectRatio(ratio = 1.4f)
@@ -204,7 +218,17 @@ private fun PinKeyIcon(modifier: Modifier = Modifier, isTv: Boolean = false, onC
                 isTv = isTv,
                 shape = MaterialTheme.shapes.large,
             )
-            .clip(MaterialTheme.shapes.large)
+            .then(
+                if (glass.isEnabled) {
+                    Modifier.frostedGlassSurface(
+                        shape = MaterialTheme.shapes.large,
+                        palette = glass,
+                        fillOverride = glass.containerGlass,
+                    )
+                } else {
+                    Modifier.clip(MaterialTheme.shapes.large)
+                },
+            )
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

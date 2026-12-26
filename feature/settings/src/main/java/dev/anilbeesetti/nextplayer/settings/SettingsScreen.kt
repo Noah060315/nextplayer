@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,6 +32,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusGroup
 import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusItem
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.settings.BuildConfig
 
 data class SettingsOutput(val navigateUp: () -> Unit, val openSetting: (Setting) -> Unit)
@@ -79,34 +84,40 @@ private fun SettingsScreenContent(onAction: (SettingsAction) -> Unit) {
                 },
             )
         },
-        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .verticalScroll(state = rememberScrollState())
-                .restorableFocusGroup(state = focusState)
-                .padding(bottom = innerPadding.calculateBottomPadding())
-                .padding(horizontal = 16.dp)
-                .padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            settingRows.forEachIndexed { index, row ->
-                key(row) {
-                    ClickablePreferenceItem(
-                        modifier = Modifier.restorableFocusItem(
-                            state = focusState,
-                            row.name,
-                        ),
-                        title = stringResource(id = row.titleResId),
-                        description = stringResource(id = row.descriptionResId),
-                        icon = row.icon,
-                        onClick = { onAction(SettingsAction.OpenSetting(row.setting)) },
-                        isFirstItem = index == 0,
-                        isLastItem = index == settingRows.lastIndex,
-                    )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = rememberScrollState())
+                    .restorableFocusGroup(state = focusState)
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+                    .padding(horizontal = 16.dp)
+                    .padding(vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                settingRows.forEachIndexed { index, row ->
+                    key(row) {
+                        ClickablePreferenceItem(
+                            modifier = Modifier.restorableFocusItem(
+                                state = focusState,
+                                row.name,
+                            ),
+                            title = stringResource(id = row.titleResId),
+                            description = stringResource(id = row.descriptionResId),
+                            icon = row.icon,
+                            onClick = { onAction(SettingsAction.OpenSetting(row.setting)) },
+                            isFirstItem = index == 0,
+                            isLastItem = index == settingRows.lastIndex,
+                        )
+                    }
                 }
             }
         }

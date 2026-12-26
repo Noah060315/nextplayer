@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -67,6 +68,9 @@ import androidx.media3.session.MediaController
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedModalContainerColor
 import dev.anilbeesetti.nextplayer.feature.player.cast.CastDeviceRows
 import dev.anilbeesetti.nextplayer.feature.player.service.CustomCommands
 import dev.anilbeesetti.nextplayer.feature.player.service.PlaybackConnection
@@ -89,7 +93,7 @@ internal fun PlaybackOutputSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = frostedModalContainerColor(MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Text(
             stringResource(R.string.play_on),
@@ -243,19 +247,34 @@ internal fun PlaybackOutputRow(
         MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "output_container",
     )
+    val glass = LocalFrostedGlass.current
+    val useFrostedRow = glass.isEnabled && !selected
     val isTv = LocalContext.current.isTelevision
     val shape = RoundedCornerShape(if (isShortcut || isTv) 20.dp else 4.dp)
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().tvFocusRing(
-            isTv,
-            shape,
-        ).semantics {
-            role = if (isShortcut) Role.Button else Role.RadioButton
-            if (!isShortcut) this.selected = selected
-        },
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (useFrostedRow) {
+                    Modifier.frostedGlassSurface(
+                        shape = shape,
+                        palette = glass,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .tvFocusRing(
+                isTv,
+                shape,
+            )
+            .semantics {
+                role = if (isShortcut) Role.Button else Role.RadioButton
+                if (!isShortcut) this.selected = selected
+            },
         shape = shape,
-        color = container,
+        color = if (useFrostedRow) Color.Transparent else container,
         contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
     ) {
         Row(

@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,11 +79,16 @@ import dev.anilbeesetti.nextplayer.core.ui.components.NextSegmentedListItem
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequester
+import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedMenuContainerColor
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedModalBorder
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import java.text.DateFormat
 import java.util.Date
@@ -144,6 +148,7 @@ internal fun PlaylistDetailScreenContent(
             NextTopAppBar(
                 title = {
                     if (state.isSearching) {
+                        val glass = LocalFrostedGlass.current
                         NextOutlinedTextField(
                             value = state.searchQuery,
                             onValueChange = {
@@ -151,6 +156,12 @@ internal fun PlaylistDetailScreenContent(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .thenIf(condition = glass.isEnabled) {
+                                    frostedGlassSurface(
+                                        shape = CircleShape,
+                                        palette = glass,
+                                    )
+                                }
                                 .focusRequester(focusRequester = searchFocusRequester)
                                 .tvFocusRing(shape = CircleShape),
                             placeholder = {
@@ -179,6 +190,8 @@ internal fun PlaylistDetailScreenContent(
                                 focusedBorderColor = Color.Transparent,
                                 errorBorderColor = Color.Transparent,
                                 disabledBorderColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
                             ),
                         )
                     } else {
@@ -298,19 +311,7 @@ internal fun PlaylistDetailScreenContent(
         val containerModifier = Modifier
             .fillMaxSize()
             .padding(scaffoldPadding.copy(bottom = 0.dp))
-            .clip(
-                shape = RoundedCornerShape(
-                    topStart = 24.dp,
-                    topEnd = 24.dp,
-                ),
-            )
-            .background(
-                if (LocalFrostedGlass.current.isEnabled) {
-                    LocalFrostedGlass.current.containerGlass
-                } else {
-                    MaterialTheme.colorScheme.background
-                },
-            )
+            .frostedPageContainer()
 
         when (state.playlistDataState) {
             DataState.Loading ->
@@ -699,6 +700,8 @@ private fun PlaylistVideoRow(
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
+                            containerColor = frostedMenuContainerColor(),
+                            border = frostedModalBorder(LocalFrostedGlass.current),
                         ) {
                             DropdownMenuItem(
                                 text = { Text(text = stringResource(R.string.remove)) },

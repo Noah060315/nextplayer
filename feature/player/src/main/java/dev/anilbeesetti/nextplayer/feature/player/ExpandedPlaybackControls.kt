@@ -118,6 +118,8 @@ import androidx.media3.common.Player
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 import dev.anilbeesetti.nextplayer.feature.player.service.CustomCommands
 import dev.anilbeesetti.nextplayer.feature.player.service.PlaybackConnection
 import dev.anilbeesetti.nextplayer.feature.player.state.PlaybackSnapshot
@@ -1323,10 +1325,21 @@ private fun PlaybackModeControls(
     val canSelectTracks = enabled &&
         snapshot.commands.contains(Player.COMMAND_GET_TRACKS) &&
         snapshot.commands.contains(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
+    val glass = LocalFrostedGlass.current
     Surface(
-        Modifier.padding(bottom = 6.dp).testTag("playback_modes"),
+        Modifier
+            .padding(bottom = 6.dp)
+            .frostedGlassSurface(
+                shape = CircleShape,
+                palette = glass,
+            )
+            .testTag("playback_modes"),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = .7f),
+        color = if (glass.isEnabled) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = .7f)
+        },
     ) {
         Row(
             Modifier.fillMaxWidth().padding(6.dp),

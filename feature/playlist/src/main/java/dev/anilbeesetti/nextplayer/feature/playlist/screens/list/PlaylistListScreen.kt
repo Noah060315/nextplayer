@@ -3,7 +3,6 @@ package dev.anilbeesetti.nextplayer.feature.playlist.screens.list
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +56,11 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedMenuContainerColor
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedModalBorder
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
 fun PlaylistListScreen(
@@ -112,27 +114,14 @@ internal fun PlaylistListScreenContent(
                 },
             )
         },
-        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
-        val glass = dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        topEnd = 24.dp,
-                    ),
-                )
-                .background(
-                    if (glass.isEnabled) {
-                        glass.containerGlass
-                    } else {
-                        MaterialTheme.colorScheme.background
-                    },
-                ),
+                .frostedPageContainer(),
         ) {
             when (state.playlistsDataState) {
                 is DataState.Loading -> {
@@ -529,6 +518,8 @@ private fun PlaylistRow(
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
+                    containerColor = frostedMenuContainerColor(),
+                    border = frostedModalBorder(LocalFrostedGlass.current),
                 ) {
                     onAddToHomeScreen?.let { addShortcut ->
                         DropdownMenuItem(

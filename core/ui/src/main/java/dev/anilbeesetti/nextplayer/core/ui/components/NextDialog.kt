@@ -1,6 +1,5 @@
 package dev.anilbeesetti.nextplayer.core.ui.components
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
@@ -9,11 +8,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
 @Composable
 fun NextDialog(
@@ -35,10 +36,10 @@ fun NextDialog(
             .widthIn(max = configuration.screenWidthDp.dp - NextDialogDefaults.dialogMargin * 2)
             .then(
                 if (glass.isEnabled) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = glass.borderHighlight,
+                    Modifier.frostedGlassSurface(
                         shape = AlertDialogDefaults.shape,
+                        palette = glass,
+                        fillOverride = glass.modalGlass,
                     )
                 } else {
                     Modifier
@@ -48,7 +49,7 @@ fun NextDialog(
         confirmButton = confirmButton,
         dismissButton = dismissButton,
         containerColor = if (glass.isEnabled) {
-            glass.modalGlass
+            Color.Transparent
         } else {
             AlertDialogDefaults.containerColor
         },

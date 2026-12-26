@@ -15,6 +15,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,9 @@ import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
 import dev.anilbeesetti.nextplayer.core.media.services.LocalMediaOperationsService
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
 import dev.anilbeesetti.nextplayer.core.ui.components.RenameDialog
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.rememberWallpaperFrostedGlass
 import dev.anilbeesetti.nextplayer.feature.player.extensions.OpenDocumentAtInitialUri
 import dev.anilbeesetti.nextplayer.feature.player.extensions.setIsScrubbingModeEnabled
 import dev.anilbeesetti.nextplayer.feature.player.extensions.uriToSubtitleConfiguration
@@ -298,24 +301,34 @@ class PlayerActivity : ComponentActivity() {
                     darkTheme = true,
                     dynamicColor = preferences.useDynamicColors,
                 ) {
-                    MediaPlayerScreen(
-                        viewModel = viewModel,
-                        player = player,
-                        api = playerApi,
-                        sessionExtras = sessionExtras,
+                    val frostedGlass = rememberWallpaperFrostedGlass(
+                        enabled = preferences.useFrostedGlass,
+                        darkTheme = true,
+                        isWindowBlurActive = false,
+                        transparency = preferences.frostedGlassTransparency,
+                        blurIntensity = preferences.frostedGlassBlurIntensity,
+                        glassLook = preferences.frostedGlassLook,
                     )
-                    videoToRename?.let { video ->
-                        RenameDialog(
-                            name = video.baseName,
-                            onDismiss = { videoToRename = null },
-                            onDone = { name ->
-                                videoToRename = null
-                                renameVideo(
-                                    video,
-                                    name,
-                                )
-                            },
+                    CompositionLocalProvider(LocalFrostedGlass provides frostedGlass) {
+                        MediaPlayerScreen(
+                            viewModel = viewModel,
+                            player = player,
+                            api = playerApi,
+                            sessionExtras = sessionExtras,
                         )
+                        videoToRename?.let { video ->
+                            RenameDialog(
+                                name = video.baseName,
+                                onDismiss = { videoToRename = null },
+                                onDone = { name ->
+                                    videoToRename = null
+                                    renameVideo(
+                                        video,
+                                        name,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

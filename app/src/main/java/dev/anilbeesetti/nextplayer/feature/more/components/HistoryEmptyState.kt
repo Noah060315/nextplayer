@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -32,10 +34,21 @@ internal fun HistoryEmptyState(isHistoryOff: Boolean, modifier: Modifier = Modif
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val glass = LocalFrostedGlass.current
         Box(
             modifier = Modifier
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(
+                    if (glass.isEnabled) {
+                        Modifier.frostedGlassSurface(
+                            shape = MaterialTheme.shapes.large,
+                            palette = glass,
+                        )
+                    } else {
+                        Modifier
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    },
+                )
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {

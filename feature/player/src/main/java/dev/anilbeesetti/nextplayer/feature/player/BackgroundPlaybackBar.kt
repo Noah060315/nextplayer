@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -54,6 +55,8 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 import dev.anilbeesetti.nextplayer.feature.player.extensions.noRippleClickable
 import dev.anilbeesetti.nextplayer.feature.player.service.PlaybackConnection
 import dev.anilbeesetti.nextplayer.feature.player.state.PlaybackSnapshot
@@ -94,10 +97,33 @@ internal fun MiniPlayer(
             )?.substringAfterLast('/')
             ?: stringResource(R.string.background_play)
     }
+    val glass = LocalFrostedGlass.current
     val stopLabel = stringResource(R.string.stop_player_session)
     val shape = RoundedCornerShape(24.dp)
+    val useFrostedContainer = showContainer && glass.isEnabled
+    val frostedFill = if (useFrostedContainer) {
+        lerp(
+            glass.chromeGlass,
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = glass.chromeGlass.alpha),
+            0.55f,
+        )
+    } else {
+        null
+    }
     Surface(
         modifier = modifier
+            .then(
+                if (useFrostedContainer) {
+                    Modifier.frostedGlassSurface(
+                        shape = shape,
+                        palette = glass,
+                        chrome = true,
+                        fillOverride = frostedFill,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .testTag("mini_player")
             .semantics {
                 customActions = listOf(
@@ -110,8 +136,8 @@ internal fun MiniPlayer(
             .tvFocusRing(shape)
             .noRippleClickable(onClick = onOpenPlayer),
         shape = shape,
-        shadowElevation = if (showContainer) 3.dp else 0.dp,
-        color = if (showContainer) {
+        shadowElevation = if (showContainer && !glass.isEnabled) 3.dp else 0.dp,
+        color = if (showContainer && !glass.isEnabled) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             Color.Transparent

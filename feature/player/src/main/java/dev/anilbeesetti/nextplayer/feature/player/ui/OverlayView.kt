@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -45,7 +46,9 @@ import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.requestFocusUntilLanded
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
 @Composable
 fun BoxScope.OverlayView(
@@ -90,8 +93,11 @@ fun BoxScope.OverlayView(
             slideOutHorizontally { it }
         },
     ) {
+        val glass = LocalFrostedGlass.current
+        val overlayShape = RoundedCornerShape(16.dp)
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = overlayShape,
+            color = if (glass.isEnabled) Color.Transparent else MaterialTheme.colorScheme.surface,
             modifier = modifier
                 .then(
                     other = if (fullSize) {
@@ -105,6 +111,11 @@ fun BoxScope.OverlayView(
                             .fillMaxWidth(fraction = 0.45f)
                             .fillMaxHeight()
                     },
+                )
+                .frostedGlassSurface(
+                    shape = overlayShape,
+                    palette = glass,
+                    strong = true,
                 ),
         ) {
             Column(

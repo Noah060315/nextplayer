@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.settings.screens.appearance
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.core.ui.theme.supportsDynamicTheming
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
@@ -86,125 +90,137 @@ private fun AppearancePreferencesScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .verticalScroll(state = rememberScrollState())
-                .tvListFocus(focusRequester = listFocusRequester)
-                .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
-                .padding(horizontal = 16.dp),
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            ListSectionTitle(text = stringResource(id = R.string.appearance_name))
             Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = rememberScrollState())
+                    .tvListFocus(focusRequester = listFocusRequester)
+                    .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
+                    .padding(horizontal = 16.dp),
             ) {
-                PreferenceSwitchWithDivider(
-                    title = stringResource(id = R.string.dark_theme),
-                    description = state.preferences.themeConfig.name(),
-                    isChecked = state.preferences.themeConfig == ThemeConfig.ON,
-                    onChecked = { onAction(AppearancePreferencesEvent.ToggleDarkTheme) },
-                    icon = NextIcons.DarkMode,
-                    onClick = {
-                        onAction(
-                            AppearancePreferencesEvent.ShowDialog(
-                                value = AppearancePreferenceDialog.Theme,
-                            ),
-                        )
-                    },
-                    isFirstItem = true,
-                )
-                PreferenceSwitch(
-                    title = stringResource(R.string.high_contrast_dark_theme),
-                    description = stringResource(R.string.high_contrast_dark_theme_desc),
-                    icon = NextIcons.Contrast,
-                    isChecked = state.preferences.useHighContrastDarkTheme,
-                    onClick = {
-                        onAction(AppearancePreferencesEvent.ToggleUseHighContrastDarkTheme)
-                    },
-                    isLastItem = false,
-                )
-                if (supportsDynamicTheming()) {
+                ListSectionTitle(text = stringResource(id = R.string.appearance_name))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    PreferenceSwitchWithDivider(
+                        title = stringResource(id = R.string.dark_theme),
+                        description = state.preferences.themeConfig.name(),
+                        isChecked = state.preferences.themeConfig == ThemeConfig.ON,
+                        onChecked = { onAction(AppearancePreferencesEvent.ToggleDarkTheme) },
+                        icon = NextIcons.DarkMode,
+                        onClick = {
+                            onAction(
+                                AppearancePreferencesEvent.ShowDialog(
+                                    value = AppearancePreferenceDialog.Theme,
+                                ),
+                            )
+                        },
+                        isFirstItem = true,
+                    )
                     PreferenceSwitch(
-                        title = stringResource(id = R.string.dynamic_theme),
-                        description = stringResource(id = R.string.dynamic_theme_description),
-                        icon = NextIcons.Appearance,
-                        isChecked = state.preferences.useDynamicColors,
-                        onClick = { onAction(AppearancePreferencesEvent.ToggleUseDynamicColors) },
+                        title = stringResource(R.string.high_contrast_dark_theme),
+                        description = stringResource(R.string.high_contrast_dark_theme_desc),
+                        icon = NextIcons.Contrast,
+                        isChecked = state.preferences.useHighContrastDarkTheme,
+                        onClick = {
+                            onAction(AppearancePreferencesEvent.ToggleUseHighContrastDarkTheme)
+                        },
                         isLastItem = false,
                     )
-                }
-                ClickablePreferenceItem(
-                    title = stringResource(id = R.string.title_shape),
-                    description = state.preferences.titleCardShape.displayName(),
-                    icon = NextIcons.Style,
-                    onClick = {
-                        onAction(
-                            AppearancePreferencesEvent.ShowDialog(
-                                value = AppearancePreferenceDialog.TitleShape,
-                            ),
+                    if (supportsDynamicTheming()) {
+                        PreferenceSwitch(
+                            title = stringResource(id = R.string.dynamic_theme),
+                            description = stringResource(id = R.string.dynamic_theme_description),
+                            icon = NextIcons.Appearance,
+                            isChecked = state.preferences.useDynamicColors,
+                            onClick = {
+                                onAction(AppearancePreferencesEvent.ToggleUseDynamicColors)
+                            },
+                            isLastItem = false,
                         )
-                    },
-                    isLastItem = true,
-                )
-            }
-
-            ListSectionTitle(text = stringResource(id = R.string.frosted_glass_controls))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                PreferenceSwitch(
-                    title = stringResource(id = R.string.frosted_glass),
-                    description = stringResource(id = R.string.frosted_glass_desc),
-                    icon = NextIcons.Blur,
-                    isChecked = state.preferences.useFrostedGlass,
-                    onClick = { onAction(AppearancePreferencesEvent.ToggleUseFrostedGlass) },
-                    isFirstItem = true,
-                    isLastItem = !state.preferences.useFrostedGlass,
-                )
-                if (state.preferences.useFrostedGlass) {
-                    PreferenceSlider(
-                        title = stringResource(id = R.string.frosted_glass_transparency),
-                        description = "${
-                            (state.preferences.frostedGlassTransparency * 100f).roundToInt()
-                        }%",
-                        icon = NextIcons.Brightness,
-                        value = state.preferences.frostedGlassTransparency,
-                        valueRange = 0f..1f,
-                        onValueChange = {
-                            onAction(AppearancePreferencesEvent.UpdateFrostedGlassTransparency(it))
+                    }
+                    ClickablePreferenceItem(
+                        title = stringResource(id = R.string.title_shape),
+                        description = state.preferences.titleCardShape.displayName(),
+                        icon = NextIcons.Style,
+                        onClick = {
+                            onAction(
+                                AppearancePreferencesEvent.ShowDialog(
+                                    value = AppearancePreferenceDialog.TitleShape,
+                                ),
+                            )
                         },
-                        isFirstItem = false,
-                        isLastItem = false,
-                    )
-                    PreferenceSlider(
-                        title = stringResource(id = R.string.frosted_glass_intensity),
-                        description = "${
-                            (state.preferences.frostedGlassBlurIntensity * 100f).roundToInt()
-                        }%",
-                        icon = NextIcons.Blur,
-                        value = state.preferences.frostedGlassBlurIntensity,
-                        valueRange = 0f..1f,
-                        onValueChange = {
-                            onAction(AppearancePreferencesEvent.UpdateFrostedGlassBlurIntensity(it))
-                        },
-                        isFirstItem = false,
-                        isLastItem = false,
-                    )
-                    PreferenceSlider(
-                        title = stringResource(id = R.string.frosted_glass_look),
-                        description = "${
-                            (state.preferences.frostedGlassLook * 100f).roundToInt()
-                        }%",
-                        icon = NextIcons.Appearance,
-                        value = state.preferences.frostedGlassLook,
-                        valueRange = 0f..1f,
-                        onValueChange = {
-                            onAction(AppearancePreferencesEvent.UpdateFrostedGlassLook(it))
-                        },
-                        isFirstItem = false,
                         isLastItem = true,
                     )
+                }
+
+                ListSectionTitle(text = stringResource(id = R.string.frosted_glass_controls))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.frosted_glass),
+                        description = stringResource(id = R.string.frosted_glass_desc),
+                        icon = NextIcons.Blur,
+                        isChecked = state.preferences.useFrostedGlass,
+                        onClick = { onAction(AppearancePreferencesEvent.ToggleUseFrostedGlass) },
+                        isFirstItem = true,
+                        isLastItem = !state.preferences.useFrostedGlass,
+                    )
+                    if (state.preferences.useFrostedGlass) {
+                        PreferenceSlider(
+                            title = stringResource(id = R.string.frosted_glass_transparency),
+                            description = "${
+                                (state.preferences.frostedGlassTransparency * 100f).roundToInt()
+                            }%",
+                            icon = NextIcons.Brightness,
+                            value = state.preferences.frostedGlassTransparency,
+                            valueRange = 0f..1f,
+                            onValueChange = {
+                                onAction(
+                                    AppearancePreferencesEvent.UpdateFrostedGlassTransparency(it),
+                                )
+                            },
+                            isFirstItem = false,
+                            isLastItem = false,
+                        )
+                        PreferenceSlider(
+                            title = stringResource(id = R.string.frosted_glass_intensity),
+                            description = "${
+                                (state.preferences.frostedGlassBlurIntensity * 100f).roundToInt()
+                            }%",
+                            icon = NextIcons.Blur,
+                            value = state.preferences.frostedGlassBlurIntensity,
+                            valueRange = 0f..1f,
+                            onValueChange = {
+                                onAction(
+                                    AppearancePreferencesEvent.UpdateFrostedGlassBlurIntensity(it),
+                                )
+                            },
+                            isFirstItem = false,
+                            isLastItem = false,
+                        )
+                        PreferenceSlider(
+                            title = stringResource(id = R.string.frosted_glass_look),
+                            description = "${
+                                (state.preferences.frostedGlassLook * 100f).roundToInt()
+                            }%",
+                            icon = NextIcons.Appearance,
+                            value = state.preferences.frostedGlassLook,
+                            valueRange = 0f..1f,
+                            onValueChange = {
+                                onAction(AppearancePreferencesEvent.UpdateFrostedGlassLook(it))
+                            },
+                            isFirstItem = false,
+                            isLastItem = true,
+                        )
+                    }
                 }
             }
         }

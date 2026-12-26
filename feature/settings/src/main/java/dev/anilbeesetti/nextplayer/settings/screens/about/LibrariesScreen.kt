@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.settings.screens.about
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -33,7 +35,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.NextSegmentedListItem
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.playbackScreenInsets
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
-import dev.anilbeesetti.nextplayer.core.ui.extensions.plus
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
@@ -72,73 +75,81 @@ private fun LibrariesScreenContent(state: LibrariesUiState, onAction: (Libraries
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(top = innerPadding.calculateTopPadding()),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = innerPadding.calculateBottomPadding() + 16.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            itemsIndexed(
-                state.libraries,
-                key = { _, library ->
-                    library.uniqueId
-                },
-            ) { index, library ->
-                NextSegmentedListItem(
-                    content = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = library.name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(weight = 1f),
-                            )
-                            library.artifactVersion?.let { Text(text = it) }
-                        }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    top = 12.dp,
+                    end = 16.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                itemsIndexed(
+                    state.libraries,
+                    key = { _, library ->
+                        library.uniqueId
                     },
-                    supportingContent = {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = library.developers.takeIf { it.isNotEmpty() }
-                                    ?.mapNotNull { it.name }
-                                    ?.joinToString(separator = ", ")
-                                    ?: library.organization?.name ?: "",
-                            )
-                            FlowRow(
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) { index, library ->
+                    NextSegmentedListItem(
+                        content = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                library.licenses.forEach {
-                                    Badge(
-                                        containerColor =
-                                            MaterialTheme.colorScheme.secondaryContainer,
-                                    ) {
-                                        Text(
-                                            text = it.name,
-                                            modifier = Modifier.padding(horizontal = 2.dp),
-                                        )
+                                Text(
+                                    text = library.name,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(weight = 1f),
+                                )
+                                library.artifactVersion?.let { Text(text = it) }
+                            }
+                        },
+                        supportingContent = {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = library.developers.takeIf { it.isNotEmpty() }
+                                        ?.mapNotNull { it.name }
+                                        ?.joinToString(separator = ", ")
+                                        ?: library.organization?.name ?: "",
+                                )
+                                FlowRow(
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    library.licenses.forEach {
+                                        Badge(
+                                            containerColor =
+                                                MaterialTheme.colorScheme.secondaryContainer,
+                                        ) {
+                                            Text(
+                                                text = it.name,
+                                                modifier = Modifier.padding(horizontal = 2.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
-                        }
-                    },
-                    isFirstItem = index == 0,
-                    isLastItem = index == state.libraries.lastIndex,
-                    onClick = {
-                        library.website?.takeIf { it.isNotBlank() }?.let {
-                            uriHandler.openUriOrShowToast(
-                                uri = it,
-                                context = context,
-                            )
-                        }
-                    },
-                )
+                        },
+                        isFirstItem = index == 0,
+                        isLastItem = index == state.libraries.lastIndex,
+                        onClick = {
+                            library.website?.takeIf { it.isNotBlank() }?.let {
+                                uriHandler.openUriOrShowToast(
+                                    uri = it,
+                                    context = context,
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }

@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -93,6 +92,8 @@ import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.CenterCircularProgressBar
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.SelectionAction
@@ -240,14 +241,21 @@ private fun VaultPinContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { padding ->
-        PinEntryContent(
-            modifier = Modifier.padding(paddingValues = padding),
-            title = title,
-            description = description,
-            pinErrorCount = pinErrorCount,
-            errorMessage = errorMessage,
-            onSubmit = onSubmit,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding.copy(bottom = 0.dp))
+                .frostedPageContainer(),
+        ) {
+            PinEntryContent(
+                modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
+                title = title,
+                description = description,
+                pinErrorCount = pinErrorCount,
+                errorMessage = errorMessage,
+                onSubmit = onSubmit,
+            )
+        }
     }
 }
 
@@ -348,10 +356,21 @@ private fun PinEntryHeader(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val glass = LocalFrostedGlass.current
         Box(
             modifier = Modifier
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(
+                    if (glass.isEnabled) {
+                        Modifier.frostedGlassSurface(
+                            shape = MaterialTheme.shapes.large,
+                            palette = glass,
+                        )
+                    } else {
+                        Modifier
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    },
+                )
                 .padding(20.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -434,10 +453,24 @@ private fun VaultGalleryContent(state: VaultUiState, onAction: (VaultAction) -> 
                 },
                 navigationIcon = {
                     if (selectionManager.isInSelectionMode) {
+                        val glass = LocalFrostedGlass.current
                         Row(
                             modifier = Modifier
-                                .clip(shape = CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                .then(
+                                    if (glass.isEnabled) {
+                                        Modifier.frostedGlassSurface(
+                                            shape = CircleShape,
+                                            palette = glass,
+                                            strong = true,
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(shape = CircleShape)
+                                            .background(
+                                                MaterialTheme.colorScheme.secondaryContainer,
+                                            )
+                                    },
+                                )
                                 .clickable { selectionManager.exitSelectionMode() }
                                 .padding(8.dp)
                                 .padding(end = 8.dp),
@@ -550,19 +583,7 @@ private fun VaultGalleryContent(state: VaultUiState, onAction: (VaultAction) -> 
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding())
                 .padding(start = padding.calculateStartPadding(LocalLayoutDirection.current))
-                .clip(
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        topEnd = 24.dp,
-                    ),
-                )
-                .background(
-                    if (LocalFrostedGlass.current.isEnabled) {
-                        LocalFrostedGlass.current.containerGlass
-                    } else {
-                        MaterialTheme.colorScheme.background
-                    },
-                ),
+                .frostedPageContainer(),
         ) {
             val updatedPadding = padding.copy(
                 top = 0.dp,
@@ -740,10 +761,21 @@ private fun VaultEmptyState(contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val glass = LocalFrostedGlass.current
         Box(
             modifier = Modifier
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .then(
+                    if (glass.isEnabled) {
+                        Modifier.frostedGlassSurface(
+                            shape = MaterialTheme.shapes.large,
+                            palette = glass,
+                        )
+                    } else {
+                        Modifier
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    },
+                )
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -799,6 +831,7 @@ private fun VaultSelectionActionsSheet(
             bottomStart = ZeroCornerSize,
             bottomEnd = ZeroCornerSize,
         )
+        val glass = LocalFrostedGlass.current
         Column(
             modifier = Modifier.fillMaxWidth().padding(
                 bottom = playbackScreenInsets().exclude(WindowInsets.navigationBars)
@@ -809,11 +842,22 @@ private fun VaultSelectionActionsSheet(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .fillMaxWidth()
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = shape,
+                    .then(
+                        if (glass.isEnabled) {
+                            Modifier.frostedGlassSurface(
+                                shape = shape,
+                                palette = glass,
+                                chrome = true,
+                            )
+                        } else {
+                            Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = shape,
+                                )
+                                .clip(shape = shape)
+                        },
                     )
-                    .clip(shape = shape)
                     .horizontalScroll(state = rememberScrollState())
                     .thenIf(condition = isTv) {
                         focusRestorer(fallback = firstActionFocusRequester).focusGroup()

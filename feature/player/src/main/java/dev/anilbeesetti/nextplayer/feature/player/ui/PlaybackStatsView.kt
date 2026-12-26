@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import dev.anilbeesetti.nextplayer.core.common.Utils
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.feature.player.service.PlaybackStats
 import dev.anilbeesetti.nextplayer.feature.player.service.getPlaybackStats
 import kotlinx.coroutines.delay
@@ -60,6 +63,11 @@ internal fun PlaybackStatsView(player: Player) {
     Column(Modifier.navigationBarsPadding()) {
         SecondaryScrollableTabRow(
             selectedTabIndex = page.ordinal,
+            containerColor = if (LocalFrostedGlass.current.isEnabled) {
+                Color.Transparent
+            } else {
+                TabRowDefaults.secondaryContainerColor
+            },
             edgePadding = 12.dp,
         ) {
             StatsPage.entries.forEach { tab ->

@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -102,13 +103,17 @@ private val cachedFrostGrainBitmap: ImageBitmap by lazy {
     ).asImageBitmap()
 }
 
-private fun rememberFrostGrainBrush(): ShaderBrush = ShaderBrush(
-    ImageShader(
-        image = cachedFrostGrainBitmap,
-        tileModeX = TileMode.Repeated,
-        tileModeY = TileMode.Repeated,
-    ),
-)
+private val cachedFrostGrainBrush: ShaderBrush by lazy {
+    ShaderBrush(
+        ImageShader(
+            image = cachedFrostGrainBitmap,
+            tileModeX = TileMode.Repeated,
+            tileModeY = TileMode.Repeated,
+        ),
+    )
+}
+
+private fun rememberFrostGrainBrush(): ShaderBrush = cachedFrostGrainBrush
 
 /**
  * Tracks the device's system wallpaper colors in real time via
@@ -540,13 +545,7 @@ fun Modifier.frostedGlassSurface(
         strong -> palette.strongGlass
         else -> palette.cardGlass
     }
-    val grainBrush = ShaderBrush(
-        ImageShader(
-            image = cachedFrostGrainBitmap,
-            tileModeX = TileMode.Repeated,
-            tileModeY = TileMode.Repeated,
-        ),
-    )
+    val grainBrush = cachedFrostGrainBrush
     this
         .clip(shape)
         .background(fillColor)
@@ -583,19 +582,99 @@ fun Modifier.frostedGlassSurface(
                 )
             }
         }
+        .then(
+            if (borderWidth > 0.dp) {
+                Modifier.border(
+                    width = borderWidth,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            palette.borderHighlight,
+                            palette.borderSecondary,
+                            palette.borderHighlight.copy(
+                                alpha = palette.borderHighlight.alpha * 0.45f,
+                            ),
+                        ),
+                    ),
+                    shape = shape,
+                )
+            } else {
+                Modifier
+            },
+        )
+} else {
+    this
+}
+
+/**
+ * Renders the unified rounded frosted-glass page sheet used as the primary content container on
+ * every screen, giving each page a crisp top refractive bevel, subtle optical sheen, micro-grain,
+ * and fading rim border over the live wallpaper backdrop.
+ */
+@Composable
+fun Modifier.frostedPageContainer(
+    shape: Shape = RoundedCornerShape(
+        topStart = 24.dp,
+        topEnd = 24.dp,
+    ),
+    palette: FrostedGlassPalette = LocalFrostedGlass.current,
+    fallbackColor: Color = MaterialTheme.colorScheme.background,
+): Modifier = if (palette.isEnabled) {
+    val grainBrush = cachedFrostGrainBrush
+    val borderWidth = (0.75f + 0.55f * palette.glassLook).dp
+    this
+        .clip(shape)
+        .background(palette.containerGlass)
+        .drawBehind {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        palette.sheenTopLeft.copy(alpha = palette.sheenTopLeft.alpha * 0.42f),
+                        Color.Transparent,
+                        palette.sheenBottomRight.copy(
+                            alpha = palette.sheenBottomRight.alpha * 0.48f,
+                        ),
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(
+                        size.width,
+                        size.height,
+                    ),
+                ),
+            )
+            // Soft top-edge optical bevel along the rounded top arch of the page pane.
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        palette.sheenTopLeft.copy(alpha = palette.sheenTopLeft.alpha * 0.55f),
+                        Color.Transparent,
+                    ),
+                    startY = 0f,
+                    endY = (size.height * 0.14f).coerceIn(
+                        48f,
+                        220f,
+                    ),
+                ),
+            )
+            if (palette.frostGrainAlpha > 0f) {
+                drawRect(
+                    brush = grainBrush,
+                    alpha = palette.frostGrainAlpha * 0.6f,
+                )
+            }
+        }
         .border(
             width = borderWidth,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    palette.borderHighlight,
-                    palette.borderSecondary,
-                    palette.borderHighlight.copy(alpha = palette.borderHighlight.alpha * 0.45f),
-                ),
+            brush = Brush.verticalGradient(
+                0f to palette.borderHighlight.copy(alpha = palette.borderHighlight.alpha * 0.85f),
+                0.28f to palette.borderSecondary.copy(alpha = palette.borderSecondary.alpha * 0.6f),
+                1f to Color.Transparent,
             ),
             shape = shape,
         )
 } else {
     this
+        .clip(shape)
+        .background(fallbackColor)
 }
 
 /**
@@ -612,6 +691,39 @@ fun Modifier.frostedModalBlur(active: Boolean, palette: FrostedGlassPalette): Mo
 fun frostedScaffoldContainerColor(
     fallback: Color = MaterialTheme.colorScheme.surfaceContainer,
 ): Color = if (LocalFrostedGlass.current.isEnabled) Color.Transparent else fallback
+
+@Composable
+fun frostedModalContainerColor(
+    fallback: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+): Color = if (LocalFrostedGlass.current.isEnabled) {
+    LocalFrostedGlass.current.modalGlass
+} else {
+    fallback
+}
+
+@Composable
+fun frostedMenuContainerColor(
+    fallback: Color = MaterialTheme.colorScheme.surfaceContainer,
+): Color = if (LocalFrostedGlass.current.isEnabled) {
+    LocalFrostedGlass.current.modalGlass
+} else {
+    fallback
+}
+
+fun frostedModalBorder(palette: FrostedGlassPalette): BorderStroke? = if (palette.isEnabled) {
+    BorderStroke(
+        width = (0.75f + 0.55f * palette.glassLook).dp,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                palette.borderHighlight,
+                palette.borderSecondary,
+                palette.borderHighlight.copy(alpha = palette.borderHighlight.alpha * 0.45f),
+            ),
+        ),
+    )
+} else {
+    null
+}
 
 fun TitleCardShape.toCardShape(isWide: Boolean = false): Shape = when (this) {
     TitleCardShape.ROUNDED -> RoundedCornerShape(18.dp)

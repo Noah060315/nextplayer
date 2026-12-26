@@ -12,8 +12,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
 /**
  * A non-dismissible dialog showing a spinner next to [message], used while the vault is
@@ -21,10 +25,23 @@ import androidx.compose.ui.window.Dialog
  */
 @Composable
 fun VaultProgressDialog(message: String) {
+    val glass = LocalFrostedGlass.current
+    val shape = RoundedCornerShape(28.dp)
     Dialog(onDismissRequest = {}) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.thenIf(condition = glass.isEnabled) {
+                frostedGlassSurface(
+                    shape = shape,
+                    palette = glass,
+                    fillOverride = glass.modalGlass,
+                )
+            },
+            shape = shape,
+            color = if (glass.isEnabled) {
+                Color.Transparent
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
         ) {
             Row(
                 modifier = Modifier.padding(

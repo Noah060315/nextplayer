@@ -22,6 +22,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -70,6 +71,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -468,6 +470,13 @@ fun NextNavigationBar(
                     modifier = Modifier
                         .testTag(tag = "top_level_fab")
                         .focusRequester(focusRequester = fabFocusRequester)
+                        .thenIf(condition = glass.isEnabled) {
+                            border(
+                                width = 1.dp,
+                                color = glass.borderHighlight,
+                                shape = MaterialTheme.shapes.large,
+                            )
+                        }
                         .tvFocusRing(shape = MaterialTheme.shapes.large)
                         .focusProperties {
                             if (isTv) {
@@ -631,9 +640,18 @@ fun NavigationView(
 fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
     val glass = LocalFrostedGlass.current
     NavigationRail(
-        modifier = modifier.fillMaxHeight(),
+        modifier = modifier
+            .fillMaxHeight()
+            .thenIf(condition = glass.isEnabled) {
+                frostedGlassSurface(
+                    shape = RectangleShape,
+                    palette = glass,
+                    chrome = true,
+                    borderWidth = 0.dp,
+                )
+            },
         containerColor = if (glass.isEnabled) {
-            glass.chromeGlass
+            Color.Transparent
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },

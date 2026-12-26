@@ -59,7 +59,13 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedMenuContainerColor
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedModalBorder
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 
 @Composable
 fun NetworkScreen(viewModel: NetworkViewModel) {
@@ -107,27 +113,14 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
                 },
             )
         },
-        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
-        val glass = dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(scaffoldPadding.copy(bottom = 0.dp))
-                .clip(
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        topEnd = 24.dp,
-                    ),
-                )
-                .background(
-                    if (glass.isEnabled) {
-                        glass.containerGlass
-                    } else {
-                        MaterialTheme.colorScheme.background
-                    },
-                ),
+                .frostedPageContainer(),
         ) {
             LazyColumn(
                 modifier = Modifier
@@ -208,10 +201,21 @@ private fun NetworkStreamCard(
     enabled: Boolean,
     fabUpFocusRequester: FocusRequester,
 ) {
+    val glass = LocalFrostedGlass.current
     Column(
         modifier = modifier
-            .clip(shape = RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
+            .then(
+                if (glass.isEnabled) {
+                    Modifier.frostedGlassSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        palette = glass,
+                    )
+                } else {
+                    Modifier
+                        .clip(shape = RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
+                },
+            )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -266,12 +270,23 @@ private fun ConnectionItem(
         isLastItem = isLastItem,
         onClick = onClick,
         leadingContent = {
+            val glass = LocalFrostedGlass.current
             Box(
                 modifier = Modifier
                     .padding(horizontal = 8.dp)
                     .size(48.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)),
+                    .then(
+                        if (glass.isEnabled) {
+                            Modifier.frostedGlassSurface(
+                                shape = MaterialTheme.shapes.small,
+                                palette = glass,
+                            )
+                        } else {
+                            Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp))
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -310,6 +325,8 @@ private fun ConnectionItem(
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
+                    containerColor = frostedMenuContainerColor(),
+                    border = frostedModalBorder(LocalFrostedGlass.current),
                 ) {
                     DropdownMenuItem(
                         text = { Text(text = stringResource(R.string.edit)) },

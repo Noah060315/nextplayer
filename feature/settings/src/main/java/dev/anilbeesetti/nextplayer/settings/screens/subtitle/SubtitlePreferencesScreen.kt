@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.settings.screens.subtitle
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -43,7 +45,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
 import dev.anilbeesetti.nextplayer.settings.extensions.name
@@ -105,144 +109,152 @@ private fun SubtitlePreferencesScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding())
-                .verticalScroll(state = rememberScrollState())
-                .tvListFocus(focusRequester = listFocusRequester)
-                .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
-                .padding(horizontal = 16.dp),
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            ListSectionTitle(text = stringResource(id = R.string.playback))
             Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = rememberScrollState())
+                    .tvListFocus(focusRequester = listFocusRequester)
+                    .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
+                    .padding(horizontal = 16.dp),
             ) {
-                ClickablePreferenceItem(
-                    title = stringResource(id = R.string.preferred_subtitle_lang),
-                    description =
-                        LocalesHelper.getLocaleDisplayLanguage(
-                            state.preferences.preferredSubtitleLanguage,
-                        )
-                            .takeIf { it.isNotBlank() }
-                            ?: stringResource(R.string.preferred_subtitle_lang_description),
-                    icon = NextIcons.Language,
-                    onClick = {
-                        onAction(
-                            SubtitlePreferencesUiEvent.ShowDialog(
-                                value = SubtitlePreferenceDialog.SubtitleLanguageDialog,
-                            ),
-                        )
-                    },
-                    isFirstItem = true,
-                )
-                ClickablePreferenceItem(
-                    title = stringResource(R.string.subtitle_text_encoding),
-                    description = charsetResource.first {
-                        it.contains(state.preferences.subtitleTextEncoding)
-                    },
-                    icon = NextIcons.Subtitle,
-                    onClick = {
-                        onAction(
-                            SubtitlePreferencesUiEvent.ShowDialog(
-                                value = SubtitlePreferenceDialog.SubtitleEncodingDialog,
-                            ),
-                        )
-                    },
-                    isLastItem = true,
-                )
-            }
-            ListSectionTitle(text = stringResource(id = R.string.appearance_name))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                PreferenceSwitchWithDivider(
-                    title = stringResource(R.string.system_caption_style),
-                    description = stringResource(R.string.system_caption_style_desc),
-                    icon = NextIcons.Caption,
-                    isChecked = state.preferences.useSystemCaptionStyle,
-                    onChecked = {
-                        onAction(SubtitlePreferencesUiEvent.ToggleUseSystemCaptionStyle)
-                    },
-                    onClick = {
-                        context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS))
-                    },
-                    isFirstItem = true,
-                )
-                ClickablePreferenceItem(
-                    title = stringResource(id = R.string.subtitle_font),
-                    description = state.preferences.subtitleFont.name(),
-                    icon = NextIcons.Font,
-                    enabled = state.preferences.useSystemCaptionStyle.not(),
-                    onClick = {
-                        onAction(
-                            SubtitlePreferencesUiEvent.ShowDialog(
-                                value = SubtitlePreferenceDialog.SubtitleFontDialog,
-                            ),
-                        )
-                    },
-                )
-                PreferenceSwitch(
-                    title = stringResource(id = R.string.subtitle_text_bold),
-                    description = stringResource(id = R.string.subtitle_text_bold_desc),
-                    icon = NextIcons.Bold,
-                    enabled = state.preferences.useSystemCaptionStyle.not(),
-                    isChecked = state.preferences.subtitleTextBold,
-                    onClick = { onAction(SubtitlePreferencesUiEvent.ToggleSubtitleTextBold) },
-                )
-                PreferenceSlider(
-                    title = stringResource(id = R.string.subtitle_text_size),
-                    description = state.preferences.subtitleTextSize.toString(),
-                    icon = NextIcons.FontSize,
-                    enabled = state.preferences.useSystemCaptionStyle.not(),
-                    value = state.preferences.subtitleTextSize.toFloat(),
-                    valueRange = 10f..60f,
-                    onValueChange = {
-                        onAction(SubtitlePreferencesUiEvent.UpdateSubtitleFontSize(it.toInt()))
-                    },
-                    trailingContent = {
-                        FilledIconButton(
-                            enabled = state.preferences.useSystemCaptionStyle.not(),
-                            onClick = {
-                                onAction(
-                                    SubtitlePreferencesUiEvent.UpdateSubtitleFontSize(
-                                        PlayerPreferences.DEFAULT_SUBTITLE_TEXT_SIZE,
-                                    ),
-                                )
-                            },
-                        ) {
-                            Icon(
-                                imageVector = NextIcons.History,
-                                contentDescription = stringResource(
-                                    id = R.string.reset_seek_increment,
+                ListSectionTitle(text = stringResource(id = R.string.playback))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    ClickablePreferenceItem(
+                        title = stringResource(id = R.string.preferred_subtitle_lang),
+                        description =
+                            LocalesHelper.getLocaleDisplayLanguage(
+                                state.preferences.preferredSubtitleLanguage,
+                            )
+                                .takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.preferred_subtitle_lang_description),
+                        icon = NextIcons.Language,
+                        onClick = {
+                            onAction(
+                                SubtitlePreferencesUiEvent.ShowDialog(
+                                    value = SubtitlePreferenceDialog.SubtitleLanguageDialog,
                                 ),
                             )
-                        }
-                    },
-                )
-                PreferenceSwitch(
-                    title = stringResource(id = R.string.subtitle_background),
-                    description = stringResource(id = R.string.subtitle_background_desc),
-                    icon = NextIcons.Background,
-                    enabled = state.preferences.useSystemCaptionStyle.not(),
-                    isChecked = state.preferences.subtitleBackground,
-                    onClick = { onAction(SubtitlePreferencesUiEvent.ToggleSubtitleBackground) },
-                )
-                PreferenceSwitch(
-                    title = stringResource(R.string.embedded_styles),
-                    description = stringResource(R.string.embedded_styles_desc),
-                    icon = NextIcons.Style,
-                    isChecked = state.preferences.applyEmbeddedStyles,
-                    onClick = { onAction(SubtitlePreferencesUiEvent.ToggleApplyEmbeddedStyles) },
-                )
-                ClickablePreferenceItem(
-                    title = stringResource(id = R.string.reset_subtitle_position),
-                    description = stringResource(id = R.string.reset_subtitle_position_desc),
-                    icon = NextIcons.History,
-                    enabled = state.preferences.subtitleOffsetY != 0f,
-                    onClick = { onAction(SubtitlePreferencesUiEvent.ResetSubtitlePosition) },
-                    isLastItem = true,
-                )
+                        },
+                        isFirstItem = true,
+                    )
+                    ClickablePreferenceItem(
+                        title = stringResource(R.string.subtitle_text_encoding),
+                        description = charsetResource.first {
+                            it.contains(state.preferences.subtitleTextEncoding)
+                        },
+                        icon = NextIcons.Subtitle,
+                        onClick = {
+                            onAction(
+                                SubtitlePreferencesUiEvent.ShowDialog(
+                                    value = SubtitlePreferenceDialog.SubtitleEncodingDialog,
+                                ),
+                            )
+                        },
+                        isLastItem = true,
+                    )
+                }
+                ListSectionTitle(text = stringResource(id = R.string.appearance_name))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    PreferenceSwitchWithDivider(
+                        title = stringResource(R.string.system_caption_style),
+                        description = stringResource(R.string.system_caption_style_desc),
+                        icon = NextIcons.Caption,
+                        isChecked = state.preferences.useSystemCaptionStyle,
+                        onChecked = {
+                            onAction(SubtitlePreferencesUiEvent.ToggleUseSystemCaptionStyle)
+                        },
+                        onClick = {
+                            context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS))
+                        },
+                        isFirstItem = true,
+                    )
+                    ClickablePreferenceItem(
+                        title = stringResource(id = R.string.subtitle_font),
+                        description = state.preferences.subtitleFont.name(),
+                        icon = NextIcons.Font,
+                        enabled = state.preferences.useSystemCaptionStyle.not(),
+                        onClick = {
+                            onAction(
+                                SubtitlePreferencesUiEvent.ShowDialog(
+                                    value = SubtitlePreferenceDialog.SubtitleFontDialog,
+                                ),
+                            )
+                        },
+                    )
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.subtitle_text_bold),
+                        description = stringResource(id = R.string.subtitle_text_bold_desc),
+                        icon = NextIcons.Bold,
+                        enabled = state.preferences.useSystemCaptionStyle.not(),
+                        isChecked = state.preferences.subtitleTextBold,
+                        onClick = { onAction(SubtitlePreferencesUiEvent.ToggleSubtitleTextBold) },
+                    )
+                    PreferenceSlider(
+                        title = stringResource(id = R.string.subtitle_text_size),
+                        description = state.preferences.subtitleTextSize.toString(),
+                        icon = NextIcons.FontSize,
+                        enabled = state.preferences.useSystemCaptionStyle.not(),
+                        value = state.preferences.subtitleTextSize.toFloat(),
+                        valueRange = 10f..60f,
+                        onValueChange = {
+                            onAction(SubtitlePreferencesUiEvent.UpdateSubtitleFontSize(it.toInt()))
+                        },
+                        trailingContent = {
+                            FilledIconButton(
+                                enabled = state.preferences.useSystemCaptionStyle.not(),
+                                onClick = {
+                                    onAction(
+                                        SubtitlePreferencesUiEvent.UpdateSubtitleFontSize(
+                                            PlayerPreferences.DEFAULT_SUBTITLE_TEXT_SIZE,
+                                        ),
+                                    )
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = NextIcons.History,
+                                    contentDescription = stringResource(
+                                        id = R.string.reset_seek_increment,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.subtitle_background),
+                        description = stringResource(id = R.string.subtitle_background_desc),
+                        icon = NextIcons.Background,
+                        enabled = state.preferences.useSystemCaptionStyle.not(),
+                        isChecked = state.preferences.subtitleBackground,
+                        onClick = { onAction(SubtitlePreferencesUiEvent.ToggleSubtitleBackground) },
+                    )
+                    PreferenceSwitch(
+                        title = stringResource(R.string.embedded_styles),
+                        description = stringResource(R.string.embedded_styles_desc),
+                        icon = NextIcons.Style,
+                        isChecked = state.preferences.applyEmbeddedStyles,
+                        onClick = {
+                            onAction(SubtitlePreferencesUiEvent.ToggleApplyEmbeddedStyles)
+                        },
+                    )
+                    ClickablePreferenceItem(
+                        title = stringResource(id = R.string.reset_subtitle_position),
+                        description = stringResource(id = R.string.reset_subtitle_position_desc),
+                        icon = NextIcons.History,
+                        enabled = state.preferences.subtitleOffsetY != 0f,
+                        onClick = { onAction(SubtitlePreferencesUiEvent.ResetSubtitlePosition) },
+                        isLastItem = true,
+                    )
+                }
             }
         }
 

@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +72,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import java.util.Date
 
@@ -144,198 +145,199 @@ internal fun NetworkBrowseScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { scaffoldPadding ->
-        when {
-            state.isLoading -> {
-                Box(
-                    Modifier.fillMaxSize().padding(paddingValues = scaffoldPadding),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-            }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(scaffoldPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(),
+        ) {
+            when {
+                state.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = scaffoldPadding.calculateBottomPadding()),
+                        contentAlignment = Alignment.Center,
+                    ) { CircularProgressIndicator() }
+                }
 
-            state.error != null -> {
-                val error = state.error
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(
-                        paddingValues = scaffoldPadding,
-                    ).padding(horizontal = 32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = stringResource(R.string.failed_to_load_folder),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.size(4.dp))
-                    Text(
-                        text = if (error.hostKeyMismatch != null) {
-                            stringResource(R.string.host_key_mismatch)
-                        } else {
-                            error.message ?: stringResource(R.string.connection_failed)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                    error.hostKeyMismatch?.let { mismatch ->
+                state.error != null -> {
+                    val error = state.error
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = scaffoldPadding.calculateBottomPadding())
+                            .padding(horizontal = 32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.failed_to_load_folder),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
                         Spacer(Modifier.size(4.dp))
-                        SelectionContainer {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.ssh_host_key_trusted_fingerprint,
-                                        mismatch.trustedFingerprint,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.ssh_host_key_presented_fingerprint,
-                                        mismatch.presentedFingerprint,
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
+                        Text(
+                            text = if (error.hostKeyMismatch != null) {
+                                stringResource(R.string.host_key_mismatch)
+                            } else {
+                                error.message ?: stringResource(R.string.connection_failed)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        error.hostKeyMismatch?.let { mismatch ->
+                            Spacer(Modifier.size(4.dp))
+                            SelectionContainer {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ssh_host_key_trusted_fingerprint,
+                                            mismatch.trustedFingerprint,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.ssh_host_key_presented_fingerprint,
+                                            mismatch.presentedFingerprint,
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
                             }
                         }
+                        Spacer(Modifier.size(16.dp))
+                        Button(onClick = {
+                            onAction(NetworkBrowseAction.Retry)
+                        }) { Text(text = stringResource(R.string.retry)) }
                     }
-                    Spacer(Modifier.size(16.dp))
-                    Button(onClick = {
-                        onAction(NetworkBrowseAction.Retry)
-                    }) { Text(text = stringResource(R.string.retry)) }
                 }
-            }
 
-            else -> {
-                val containerModifier = Modifier
-                    .fillMaxSize()
-                    .padding(scaffoldPadding.copy(bottom = 0.dp))
-                    .clip(
-                        shape = RoundedCornerShape(
-                            topStart = 24.dp,
-                            topEnd = 24.dp,
-                        ),
-                    )
-                    .background(
-                        if (LocalFrostedGlass.current.isEnabled) {
-                            LocalFrostedGlass.current.containerGlass
-                        } else {
-                            MaterialTheme.colorScheme.background
-                        },
-                    )
-
-                BoxWithConstraints(modifier = containerModifier) {
-                    val horizontalPadding = 8.dp
-                    val itemSpacing = 2.dp
-                    val availableWidth = maxWidth - horizontalPadding * 2 - itemSpacing
-                    val folderMinWidth = if (isTv) 160.dp else 90.dp
-                    val videoMinWidth = if (isTv) 240.dp else 130.dp
-                    val folderColumns = if (isGrid) {
-                        (availableWidth / folderMinWidth).toInt().coerceAtLeast(
-                            minimumValue = 1,
-                        )
-                    } else {
-                        1
-                    }
-                    val videoColumns = if (isGrid) {
-                        (availableWidth / videoMinWidth).toInt().coerceAtLeast(
-                            minimumValue = 1,
-                        )
-                    } else {
-                        1
-                    }
-                    // A common column count lets folder and video tiles have different widths.
-                    val columns = folderColumns * videoColumns
-                    val (folders, videos) = state.files.partition { it.isDirectory }
-
-                    if (state.files.isEmpty()) {
-                        Box(
-                            Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.empty_folder),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                else -> {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val horizontalPadding = 8.dp
+                        val itemSpacing = 2.dp
+                        val availableWidth = maxWidth - horizontalPadding * 2 - itemSpacing
+                        val folderMinWidth = if (isTv) 160.dp else 90.dp
+                        val videoMinWidth = if (isTv) 240.dp else 130.dp
+                        val folderColumns = if (isGrid) {
+                            (availableWidth / folderMinWidth).toInt().coerceAtLeast(
+                                minimumValue = 1,
                             )
+                        } else {
+                            1
                         }
-                    } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(count = columns),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .tvListFocus(),
-                            contentPadding = PaddingValues(
-                                start = horizontalPadding,
-                                end = horizontalPadding,
-                                top = 8.dp,
-                                bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(space = itemSpacing),
-                            horizontalArrangement = Arrangement.spacedBy(space = itemSpacing),
-                        ) {
-                            listOf(
-                                R.string.folders to folders,
-                                R.string.videos to videos,
-                            ).forEach { (title, files) ->
-                                if (files.isNotEmpty()) {
-                                    item(span = { GridItemSpan(currentLineSpan = maxLineSpan) }) {
-                                        ListSectionTitle(
-                                            text =
-                                                stringResource(id = title) + " (${files.size})",
-                                        )
-                                    }
-                                    itemsIndexed(
-                                        items = files,
-                                        key = { _, file -> file.path },
-                                        span = { _, file ->
-                                            GridItemSpan(
-                                                currentLineSpan = if (file.isDirectory) {
-                                                    videoColumns
-                                                } else {
-                                                    folderColumns
+                        val videoColumns = if (isGrid) {
+                            (availableWidth / videoMinWidth).toInt().coerceAtLeast(
+                                minimumValue = 1,
+                            )
+                        } else {
+                            1
+                        }
+                        // A common column count lets folder and video tiles have different widths.
+                        val columns = folderColumns * videoColumns
+                        val (folders, videos) = state.files.partition { it.isDirectory }
+
+                        if (state.files.isEmpty()) {
+                            Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.empty_folder),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(count = columns),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .tvListFocus(),
+                                contentPadding = PaddingValues(
+                                    start = horizontalPadding,
+                                    end = horizontalPadding,
+                                    top = 8.dp,
+                                    bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(space = itemSpacing),
+                                horizontalArrangement = Arrangement.spacedBy(space = itemSpacing),
+                            ) {
+                                listOf(
+                                    R.string.folders to folders,
+                                    R.string.videos to videos,
+                                ).forEach { (title, files) ->
+                                    if (files.isNotEmpty()) {
+                                        item(span = {
+                                            GridItemSpan(currentLineSpan = maxLineSpan)
+                                        }) {
+                                            ListSectionTitle(
+                                                text =
+                                                    stringResource(id = title) + " (${files.size})",
+                                            )
+                                        }
+                                        itemsIndexed(
+                                            items = files,
+                                            key = { _, file -> file.path },
+                                            span = { _, file ->
+                                                GridItemSpan(
+                                                    currentLineSpan = if (file.isDirectory) {
+                                                        videoColumns
+                                                    } else {
+                                                        folderColumns
+                                                    },
+                                                )
+                                            },
+                                        ) { index, file ->
+                                            val recentPath = state.recentlyPlayedPath
+                                            val folderPath = "${file.path.trimEnd('/')}/"
+                                            val isRecentlyPlayed = recentPath == file.path ||
+                                                (
+                                                    file.isDirectory &&
+                                                        recentPath?.startsWith(
+                                                            prefix = folderPath,
+                                                        ) ==
+                                                        true
+                                                    )
+                                            val history = state.playbackHistory[file.path]
+                                            NetworkFileItem(
+                                                file = file,
+                                                isGrid = isGrid,
+                                                isFirstItem = index == 0,
+                                                isLastItem = index == files.lastIndex,
+                                                isRecentlyPlayed =
+                                                    state.preferences.markLastPlayedMedia &&
+                                                        isRecentlyPlayed,
+                                                playedPercentage =
+                                                    history?.playedPercentage
+                                                        ?.takeIf {
+                                                            state.preferences.showPlayedProgress
+                                                        },
+                                                onClick = {
+                                                    if (file.isDirectory) {
+                                                        onAction(
+                                                            NetworkBrowseAction.OpenFolder(
+                                                                file = file,
+                                                            ),
+                                                        )
+                                                    } else {
+                                                        onAction(
+                                                            NetworkBrowseAction.PlayVideo(
+                                                                file = file,
+                                                            ),
+                                                        )
+                                                    }
                                                 },
                                             )
-                                        },
-                                    ) { index, file ->
-                                        val recentPath = state.recentlyPlayedPath
-                                        val folderPath = "${file.path.trimEnd('/')}/"
-                                        val isRecentlyPlayed = recentPath == file.path ||
-                                            (
-                                                file.isDirectory &&
-                                                    recentPath?.startsWith(prefix = folderPath) ==
-                                                    true
-                                                )
-                                        val history = state.playbackHistory[file.path]
-                                        NetworkFileItem(
-                                            file = file,
-                                            isGrid = isGrid,
-                                            isFirstItem = index == 0,
-                                            isLastItem = index == files.lastIndex,
-                                            isRecentlyPlayed =
-                                                state.preferences.markLastPlayedMedia &&
-                                                    isRecentlyPlayed,
-                                            playedPercentage =
-                                                history?.playedPercentage
-                                                    ?.takeIf {
-                                                        state.preferences.showPlayedProgress
-                                                    },
-                                            onClick = {
-                                                if (file.isDirectory) {
-                                                    onAction(
-                                                        NetworkBrowseAction.OpenFolder(file = file),
-                                                    )
-                                                } else {
-                                                    onAction(
-                                                        NetworkBrowseAction.PlayVideo(file = file),
-                                                    )
-                                                }
-                                            },
-                                        )
+                                        }
                                     }
                                 }
                             }
@@ -389,7 +391,7 @@ private fun NetworkFileItem(
         onClick = onClick,
         colors = ListItemDefaults.segmentedColors(
             containerColor = if (LocalFrostedGlass.current.isEnabled) {
-                androidx.compose.ui.graphics.Color.Transparent
+                Color.Transparent
             } else {
                 ListItemDefaults.segmentedColors().containerColor
             },

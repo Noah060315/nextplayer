@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.settings.screens.medialibrary
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +46,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusGroup
 import dev.anilbeesetti.nextplayer.core.ui.components.restorableFocusItem
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import kotlin.math.roundToInt
 
@@ -97,174 +100,187 @@ private fun MediaLibraryPreferencesScreenContent(
         containerColor = frostedScaffoldContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(state = rememberScrollState())
-                .restorableFocusGroup(state = focusState)
-                .padding(paddingValues = innerPadding)
-                .padding(horizontal = 16.dp),
+                .padding(innerPadding.copy(bottom = 0.dp))
+                .frostedPageContainer(fallbackColor = Color.Transparent),
         ) {
-            ListSectionTitle(text = stringResource(id = R.string.media_library))
             Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(state = rememberScrollState())
+                    .restorableFocusGroup(state = focusState)
+                    .padding(bottom = innerPadding.calculateBottomPadding() + 16.dp)
+                    .padding(horizontal = 16.dp),
             ) {
-                PreferenceSwitch(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "mark_last_played",
-                    ),
-                    title = stringResource(id = R.string.mark_last_played_media),
-                    description = stringResource(
-                        id = R.string.mark_last_played_media_desc,
-                    ),
-                    icon = NextIcons.Check,
-                    isChecked = preferences.markLastPlayedMedia,
-                    onClick = {
-                        onAction(MediaLibraryPreferencesUiEvent.ToggleMarkLastPlayedMedia)
-                    },
-                    isFirstItem = true,
-                    isLastItem = false,
-                )
-                PreferenceSlider(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "mark_new_media",
-                    ),
-                    title = stringResource(id = R.string.mark_new_media),
-                    description = if (preferences.newVideoThresholdDays == 0) {
-                        stringResource(id = R.string.off)
-                    } else {
-                        pluralStringResource(
-                            id = R.plurals.days_count,
-                            preferences.newVideoThresholdDays,
-                            preferences.newVideoThresholdDays,
-                        )
-                    },
-                    icon = NextIcons.Update,
-                    value = preferences.newVideoThresholdDays.toFloat(),
-                    valueRange = 0f..30f,
-                    steps = 29,
-                    onValueChange = {
-                        onAction(
-                            MediaLibraryPreferencesUiEvent.UpdateNewVideoThreshold(it.roundToInt()),
-                        )
-                    },
-                    isLastItem = true,
-                )
-            }
+                ListSectionTitle(text = stringResource(id = R.string.media_library))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    PreferenceSwitch(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "mark_last_played",
+                        ),
+                        title = stringResource(id = R.string.mark_last_played_media),
+                        description = stringResource(
+                            id = R.string.mark_last_played_media_desc,
+                        ),
+                        icon = NextIcons.Check,
+                        isChecked = preferences.markLastPlayedMedia,
+                        onClick = {
+                            onAction(MediaLibraryPreferencesUiEvent.ToggleMarkLastPlayedMedia)
+                        },
+                        isFirstItem = true,
+                        isLastItem = false,
+                    )
+                    PreferenceSlider(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "mark_new_media",
+                        ),
+                        title = stringResource(id = R.string.mark_new_media),
+                        description = if (preferences.newVideoThresholdDays == 0) {
+                            stringResource(id = R.string.off)
+                        } else {
+                            pluralStringResource(
+                                id = R.plurals.days_count,
+                                preferences.newVideoThresholdDays,
+                                preferences.newVideoThresholdDays,
+                            )
+                        },
+                        icon = NextIcons.Update,
+                        value = preferences.newVideoThresholdDays.toFloat(),
+                        valueRange = 0f..30f,
+                        steps = 29,
+                        onValueChange = {
+                            onAction(
+                                MediaLibraryPreferencesUiEvent.UpdateNewVideoThreshold(
+                                    it.roundToInt(),
+                                ),
+                            )
+                        },
+                        isLastItem = true,
+                    )
+                }
 
-            ListSectionTitle(text = stringResource(id = R.string.tmdb_metadata))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                ClickablePreferenceItem(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "tmdb_api_key",
-                    ),
-                    title = stringResource(id = R.string.tmdb_api_key),
-                    description = if (state.hasEffectiveTmdbKey) {
-                        stringResource(id = R.string.tmdb_api_key_configured)
-                    } else {
-                        stringResource(id = R.string.tmdb_api_key_not_set)
-                    },
-                    icon = NextIcons.Key,
-                    onClick = { showTmdbKeyDialog = true },
-                    isFirstItem = true,
-                    isLastItem = false,
-                )
-                ClickablePreferenceItem(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "tmdb_clear_cache",
-                    ),
-                    title = stringResource(id = R.string.tmdb_clear_cache),
-                    description = stringResource(id = R.string.tmdb_clear_cache_desc),
-                    icon = NextIcons.DeleteSweep,
-                    onClick = { onAction(MediaLibraryPreferencesUiEvent.ClearTmdbCache) },
-                    isFirstItem = false,
-                    isLastItem = true,
-                )
-            }
+                ListSectionTitle(text = stringResource(id = R.string.tmdb_metadata))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "tmdb_api_key",
+                        ),
+                        title = stringResource(id = R.string.tmdb_api_key),
+                        description = if (state.hasEffectiveTmdbKey) {
+                            stringResource(id = R.string.tmdb_api_key_configured)
+                        } else {
+                            stringResource(id = R.string.tmdb_api_key_not_set)
+                        },
+                        icon = NextIcons.Key,
+                        onClick = { showTmdbKeyDialog = true },
+                        isFirstItem = true,
+                        isLastItem = false,
+                    )
+                    ClickablePreferenceItem(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "tmdb_clear_cache",
+                        ),
+                        title = stringResource(id = R.string.tmdb_clear_cache),
+                        description = stringResource(id = R.string.tmdb_clear_cache_desc),
+                        icon = NextIcons.DeleteSweep,
+                        onClick = { onAction(MediaLibraryPreferencesUiEvent.ClearTmdbCache) },
+                        isFirstItem = false,
+                        isLastItem = true,
+                    )
+                }
 
-            ListSectionTitle(text = stringResource(id = R.string.scan))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                ClickablePreferenceItem(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "manage_folders",
-                    ),
-                    title = stringResource(id = R.string.manage_folders),
-                    description = stringResource(id = R.string.manage_folders_desc),
-                    icon = NextIcons.FolderOff,
-                    onClick = { onAction(MediaLibraryPreferencesUiEvent.OpenFolders) },
-                    isFirstItem = true,
-                    isLastItem = true,
-                )
-            }
+                ListSectionTitle(text = stringResource(id = R.string.scan))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "manage_folders",
+                        ),
+                        title = stringResource(id = R.string.manage_folders),
+                        description = stringResource(id = R.string.manage_folders_desc),
+                        icon = NextIcons.FolderOff,
+                        onClick = { onAction(MediaLibraryPreferencesUiEvent.OpenFolders) },
+                        isFirstItem = true,
+                        isLastItem = true,
+                    )
+                }
 
-            ListSectionTitle(text = stringResource(id = R.string.history))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                PreferenceSwitch(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "watch_history",
-                    ),
-                    title = stringResource(id = R.string.watch_history),
-                    description = stringResource(id = R.string.watch_history_desc),
-                    icon = NextIcons.History,
-                    isChecked = !preferences.isHistoryPaused,
-                    onClick = { enableHistoryConfirmation = preferences.isHistoryPaused },
-                    isFirstItem = true,
-                )
-                PreferenceSwitch(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "network_watch_history",
-                    ),
-                    title = stringResource(id = R.string.network_watch_history),
-                    description = stringResource(id = R.string.network_watch_history_desc),
-                    icon = NextIcons.Network,
-                    enabled = !preferences.isHistoryPaused,
-                    isChecked = preferences.includeNetworkWatchHistory,
-                    onClick = {
-                        onAction(MediaLibraryPreferencesUiEvent.ToggleIncludeNetworkWatchHistory)
-                    },
-                    isLastItem = true,
-                )
-            }
+                ListSectionTitle(text = stringResource(id = R.string.history))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    PreferenceSwitch(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "watch_history",
+                        ),
+                        title = stringResource(id = R.string.watch_history),
+                        description = stringResource(id = R.string.watch_history_desc),
+                        icon = NextIcons.History,
+                        isChecked = !preferences.isHistoryPaused,
+                        onClick = { enableHistoryConfirmation = preferences.isHistoryPaused },
+                        isFirstItem = true,
+                    )
+                    PreferenceSwitch(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "network_watch_history",
+                        ),
+                        title = stringResource(id = R.string.network_watch_history),
+                        description = stringResource(id = R.string.network_watch_history_desc),
+                        icon = NextIcons.Network,
+                        enabled = !preferences.isHistoryPaused,
+                        isChecked = preferences.includeNetworkWatchHistory,
+                        onClick = {
+                            onAction(
+                                MediaLibraryPreferencesUiEvent.ToggleIncludeNetworkWatchHistory,
+                            )
+                        },
+                        isLastItem = true,
+                    )
+                }
 
-            ListSectionTitle(text = stringResource(id = R.string.thumbnail))
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            ) {
-                ClickablePreferenceItem(
-                    modifier = Modifier.restorableFocusItem(
-                        state = focusState,
-                        key = "thumbnail",
-                    ),
-                    title = stringResource(id = R.string.thumbnail_generation),
-                    description = when (preferences.thumbnailGenerationStrategy) {
-                        ThumbnailGenerationStrategy.FIRST_FRAME -> stringResource(
-                            id = R.string.first_frame,
-                        )
+                ListSectionTitle(text = stringResource(id = R.string.thumbnail))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    ClickablePreferenceItem(
+                        modifier = Modifier.restorableFocusItem(
+                            state = focusState,
+                            key = "thumbnail",
+                        ),
+                        title = stringResource(id = R.string.thumbnail_generation),
+                        description = when (preferences.thumbnailGenerationStrategy) {
+                            ThumbnailGenerationStrategy.FIRST_FRAME -> stringResource(
+                                id = R.string.first_frame,
+                            )
 
-                        ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE -> stringResource(
-                            R.string.frame_at_position,
-                        )
+                            ThumbnailGenerationStrategy.FRAME_AT_PERCENTAGE -> stringResource(
+                                R.string.frame_at_position,
+                            )
 
-                        ThumbnailGenerationStrategy.HYBRID -> stringResource(id = R.string.hybrid)
-                    },
-                    icon = NextIcons.Image,
-                    onClick = { onAction(MediaLibraryPreferencesUiEvent.OpenThumbnails) },
-                    isFirstItem = true,
-                    isLastItem = true,
-                )
+                            ThumbnailGenerationStrategy.HYBRID -> stringResource(
+                                id = R.string.hybrid,
+                            )
+                        },
+                        icon = NextIcons.Image,
+                        onClick = { onAction(MediaLibraryPreferencesUiEvent.OpenThumbnails) },
+                        isFirstItem = true,
+                        isLastItem = true,
+                    )
+                }
             }
         }
     }
