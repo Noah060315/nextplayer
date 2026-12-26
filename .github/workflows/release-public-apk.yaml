@@ -1,0 +1,57 @@
+name: Build Public Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v0.23.0-frosted.1)'
+        required: true
+        default: 'v0.23.0-frosted.1'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-apk:
+    name: Build and publish release-with-debug-signing APKs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set Up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          validate-wrappers: true
+          gradle-home-cache-cleanup: true
+
+      - name: Build release-with-debug-signing APKs
+        run: ./gradlew :app:assembleRelease-with-debug-signing
+
+      - name: Prepare release APKs
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p release-apks
+          cp app/build/outputs/apk/release-with-debug-signing/app-arm64-v8a-release-with-debug-signing.apk "release-apks/nextplayer-${RELEASE_TAG}-arm64-v8a.apk"
+          cp app/build/outputs/apk/release-with-debug-signing/app-armeabi-v7a-release-with-debug-signing.apk "release-apks/nextplayer-${RELEASE_TAG}-armeabi-v7a.apk"
+          cp app/build/outputs/apk/release-with-debug-signing/app-universal-release-with-debug-signing.apk "release-apks/nextplayer-${RELEASE_TAG}-universal.apk"
+          ls -lh release-apks/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Next Player ${{ inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: release-apks/*.apk
