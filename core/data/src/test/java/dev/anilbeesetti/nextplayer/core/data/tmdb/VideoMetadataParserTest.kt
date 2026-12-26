@@ -126,4 +126,30 @@ class VideoMetadataParserTest {
         )
         assertFalse(parsed.shouldQueryTmdb)
     }
+
+    @Test
+    fun stripsSitePrefixAndLanguageTagsAndIgnoresSpamEmbeddedMetadata() {
+        val fileName = "www.1TamilMV.com - Leo (2023) Tamil TRUE WEB-DL 1080p ESub.mkv"
+        val parsed = VideoMetadataParser.parse(
+            fileNameWithExtension = fileName,
+            filePath = "/storage/emulated/0/Download/$fileName",
+            embedded = EmbeddedFileMetadata(
+                title = "Downloaded from www.1TamilMV.com - Encoded by YTS",
+            ),
+        )
+
+        assertEquals(
+            "Leo",
+            parsed.title,
+        )
+        assertEquals(
+            2023,
+            parsed.year,
+        )
+        assertEquals(
+            TmdbMediaType.MOVIE,
+            parsed.mediaType,
+        )
+        assertTrue(parsed.shouldQueryTmdb)
+    }
 }

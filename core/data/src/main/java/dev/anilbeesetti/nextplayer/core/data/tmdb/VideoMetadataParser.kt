@@ -14,12 +14,13 @@ data class ParsedVideoQuery(
 
 /**
  * Extracts a clean movie or TV show search query from embedded container metadata,
- * filename, and parent folder structure.
+ * filename, and parent folder structure while filtering out release tags, site watermarks,
+ * encoder junk, and personal camera recordings.
  */
 object VideoMetadataParser {
 
     private val EPISODE_PATTERNS = listOf(
-        // S01E02, s1.e02, S01 E02
+        // S01E02, s1.e02, S01 E02, S01-E02
         Regex("""(?i)\bS(\d{1,2})[\s._-]*E(\d{1,3})\b"""),
         // 1x02, 01x12
         Regex("""(?i)\b(\d{1,2})x(\d{1,3})\b"""),
@@ -27,25 +28,49 @@ object VideoMetadataParser {
         Regex("""(?i)\bSeason[\s._-]*(\d{1,2})[\s._-]*Episode[\s._-]*(\d{1,3})\b"""),
     )
 
-    private val EPISODE_ONLY_PATTERN = Regex("""(?i)\b(?:E|Ep|Episode)[\s._-]*(\d{1,3})\b""")
+    private val EPISODE_ONLY_PATTERN = Regex(
+        """(?i)(?:^|[\s._-])(?:Ep(?:isode)?[\s._-]*(\d{1,3})|E(\d{2,3}))\b""",
+    )
     private val SEASON_FOLDER_PATTERN = Regex("""(?i)^(?:Season|S)[\s._-]*(\d{1,2})$""")
     private val YEAR_PATTERN = Regex("""(?:^|[\s.(\[_-])((?:19|20)\d{2})(?:$|[\s.)\]_-])""")
     private val BRACKETED_TAGS = Regex("""\[[^\]]*\]|\{[^}]*\}""")
+    private val LEADING_SITE_PREFIX = Regex(
+        """(?i)^(?:www\.[a-z0-9.-]+\.[a-z]{2,}|@[a-z0-9_.-]+|[a-z0-9-]+\.(?:com|net|org|in|mx|me|to|cc|tv|xyz|info|club|live|site|pro|vip|ws))\s*[-–—_:|\s]+""",
+    )
+    private val INLINE_URL_OR_HANDLE = Regex(
+        """(?i)(?:https?://\S+|www\.[a-z0-9.-]+\.[a-z]{2,}|@[a-z0-9_.-]+)""",
+    )
     private val RELEASE_CUTOFF_PATTERN = Regex(
-        """(?i)\b(?:2160p|1080p|720p|480p|360p|4k|8k|uhd|fhd|hd|hdr|hdr10|hdr10plus|dv|""" +
-            """dolby[\s._-]*vision|bluray|blu[\s._-]*ray|bdrip|brrip|web[\s._-]*dl|webrip|""" +
-            """hdrip|dvdrip|hdtv|cam|ts|remux|proper|repack|extended|unrated|""" +
-            """directors[\s._-]*cut|x264|x265|h[\s._-]*264|h[\s._-]*265|hevc|av1|xvid|divx|""" +
-            """10bit|8bit|aac|ac3|eac3|dts|atmos|truehd|flac|mp3|dual[\s._-]*audio|multi|""" +
-            """subbed|dubbed|yify|yts|rarbg)\b.*""",
+        """(?i)\b(?:2160p|1080p|720p|480p|360p|240p|4k|8k|uhd|fhd|hd|hdr|hdr10|hdr10plus|""" +
+            """dv|dolby[\s._-]*vision|bluray|blu[\s._-]*ray|bdrip|brrip|web[\s._-]*dl|""" +
+            """webrip|web[\s._-]*hd|hdrip|dvdrip|dvdscr|hdtv|hdcam|camrip|hdtc|hdts|""" +
+            """predvd|telesync|remux|proper|repack|extended|unrated|theatrical|imax|""" +
+            """uncut|directors[\s._-]*cut|x264|x265|h[\s._-]*264|h[\s._-]*265|hevc|av1|""" +
+            """xvid|divx|10bit|8bit|aac|ac3|eac3|ddp\d*(?:\.\d)?|dd\d(?:\.\d)?|5\.1|7\.1|""" +
+            """6ch|2ch|dts|atmos|truehd|flac|mp3|dual[\s._-]*audio|multi[\s._-]*audio|""" +
+            """esub|esubs|msub|msubs|hcsub|subbed|dubbed|nf|amzn|dsnp|atvp|hmax|""" +
+            """yify|yts|rarbg|psa|pahe|galaxyrg|tgx|evo|sparks|fgt|ntb|playweb|""" +
+            """complete|season[\s._-]*\d+|hindi|tamil|telugu|malayalam|kannada|english|""" +
+            """bengali|marathi|punjabi|korean|japanese|spanish|french|german|italian|""" +
+            """org[\s._-]*audio)\b.*""",
+    )
+    private val EMBEDDED_SPAM_PATTERN = Regex(
+        """(?i)(?:https?://|www\.|\.(?:com|net|org|mx|in|me|to|xyz|cc|tv)\b|""" +
+            """@[a-z0-9_]+|telegram|yts|yify|rarbg|tamilmv|movierulz|katmovie|vegamovies|""" +
+            """filmyzilla|mp4moviez|encoded\s+by|ripped\s+by|muxed\s+by|downloaded\s+from|""" +
+            """lavf\d|ffmpeg|handbrake|mkvmerge|title\s*\d+|track\s*\d+|chapter\s*\d+|""" +
+            """video\s*\d*$|sample$)""",
     )
     private val PERSONAL_CLIP_PATTERN = Regex(
-        """(?i)^(?:VID|IMG|PXL|MOV|MVI|DSC|DCIM|Screen[_\s-]*Recording|Screenrecord|""" +
-            """WhatsApp[\s._-]*Video|Snapchat|TikTok|Instagram|Recording|Camera)[\s._-]?\d+.*""",
+        """(?i)^(?:VID|IMG|PXL|MOV|MVI|DSC|DCIM|DJI|GOPR|GX\d|GP\d|FB_VID|WA_VID|""" +
+            """Screen[_\s-]*Recording|Screenrecord|SVID|InShot|CapCut|VN\d|KineMaster|""" +
+            """WhatsApp[\s._-]*Video|Snapchat|TikTok|Instagram|Recording|Camera|""" +
+            """V_\d{8}|\d{8}[_-]\d{6})[\s._-]?\d*.*""",
     )
     private val GENERIC_FILENAME_PATTERN = Regex(
         """(?i)^(?:video|movie|film|clip|episode|ep|part|disc|cd|sample|output|export|""" +
-            """S\d{1,2}E\d{1,3}|E\d{1,3}|\d{1,3})$""",
+            """download|trimmed|edited|new[\s._-]*video|untitled|""" +
+            """S\d{1,2}E\d{1,3}|E\d{1,3}|\d{1,4})$""",
     )
     private val GENERIC_FOLDERS = setOf(
         "0",
@@ -69,6 +94,18 @@ object VideoMetadataParser {
         "cinema",
         "internal storage",
         "sdcard",
+        "telegram",
+        "telegram video",
+        "whatsapp",
+        "whatsapp video",
+        "screenrecords",
+        "screen recordings",
+        "screenshots",
+        "documents",
+        "adm",
+        "1dm",
+        "torrents",
+        "torrent",
     )
 
     fun parse(
@@ -77,14 +114,24 @@ object VideoMetadataParser {
         embedded: EmbeddedFileMetadata = EmbeddedFileMetadata(),
     ): ParsedVideoQuery {
         val rawStem = fileNameWithExtension.substringBeforeLast('.').trim()
+        val usableEmbeddedTitle = embedded.title
+            ?.trim()
+            ?.takeIf {
+                !EMBEDDED_SPAM_PATTERN.containsMatchIn(it) &&
+                    !PERSONAL_CLIP_PATTERN.matches(it)
+            }
+        val usableEmbeddedAlbum = embedded.album
+            ?.trim()
+            ?.takeIf { !EMBEDDED_SPAM_PATTERN.containsMatchIn(it) }
+
         val isPersonalClip = PERSONAL_CLIP_PATTERN.matches(rawStem) &&
-            embedded.title.isNullOrBlank()
+            usableEmbeddedTitle.isNullOrBlank()
 
         val parentFile = filePath.takeIf { it.isNotBlank() }?.let { File(it).parentFile }
         val parentName = parentFile?.name?.trim().orEmpty()
         val grandParentName = parentFile?.parentFile?.name?.trim().orEmpty()
 
-        // Detect season / episode from embedded title, filename, and folder names.
+        // Detect season / episode from filename and folder names.
         var season: Int? = null
         var episode: Int? = null
         var episodeMatchStart = -1
@@ -102,7 +149,7 @@ object VideoMetadataParser {
         if (episode == null) {
             val epOnly = EPISODE_ONLY_PATTERN.find(rawStem)
             if (epOnly != null) {
-                episode = epOnly.groupValues[1].toIntOrNull()
+                episode = (epOnly.groupValues[1].ifBlank { epOnly.groupValues[2] }).toIntOrNull()
                 episodeMatchStart = epOnly.range.first
             }
         }
@@ -114,13 +161,11 @@ object VideoMetadataParser {
             season = folderSeason
         }
 
-        // Determine candidate title source:
-        // 1) Meaningful embedded album (for TV series) or embedded title (for movies)
-        // 2) Prefix before SxxExx in filename
-        // 3) Cleaned filename (or parent/grandparent folder if filename is generic)
-        val embeddedAlbumClean = embedded.album?.let(::cleanRawTitle)?.takeIf { it.isMeaningful() }
-        val embeddedTitleClean = embedded.title?.let(::cleanRawTitle)?.takeIf {
-            it.isMeaningful() && !PERSONAL_CLIP_PATTERN.matches(it)
+        val embeddedAlbumClean = usableEmbeddedAlbum?.let(::cleanRawTitle)?.takeIf {
+            it.isMeaningful()
+        }
+        val embeddedTitleClean = usableEmbeddedTitle?.let(::cleanRawTitle)?.takeIf {
+            it.isMeaningful()
         }
 
         val filenameTitleSource = if (episodeMatchStart > 0) {
@@ -141,23 +186,26 @@ object VideoMetadataParser {
 
         val yearFromFilename = extractYear(rawStem)
         val yearFromFolder = folderCandidate?.let(::extractYear)
-        val resolvedYear = embedded.year ?: yearFromFilename ?: yearFromFolder
+        val resolvedYear = yearFromFilename ?: yearFromFolder ?: embedded.year
 
         val isTv = season != null || episode != null
-        val chosenTitle = when {
-            isTv && embeddedAlbumClean != null -> embeddedAlbumClean
+        val filenameIsUsable = filenameClean.isMeaningful() &&
+            !GENERIC_FILENAME_PATTERN.matches(filenameClean)
 
-            isTv && filenameClean.isMeaningful() && !GENERIC_FILENAME_PATTERN.matches(
-                filenameClean,
-            ) ->
-                filenameClean
+        // Prefer cleaned filename when it is specific and structured (most accurate for downloads),
+        // falling back to clean embedded metadata when filename is generic or sparse.
+        val chosenTitle = when {
+            isTv && filenameIsUsable -> filenameClean
+
+            isTv && embeddedAlbumClean != null -> embeddedAlbumClean
 
             isTv && folderClean != null -> folderClean
 
+            !isTv && filenameIsUsable && yearFromFilename != null -> filenameClean
+
             !isTv && embeddedTitleClean != null -> embeddedTitleClean
 
-            filenameClean.isMeaningful() && !GENERIC_FILENAME_PATTERN.matches(filenameClean) ->
-                filenameClean
+            filenameIsUsable -> filenameClean
 
             folderClean != null -> folderClean
 
@@ -175,13 +223,14 @@ object VideoMetadataParser {
         val mediaType = when {
             isPersonalClip -> TmdbMediaType.UNKNOWN
             isTv -> TmdbMediaType.TV
-            resolvedYear != null || !embedded.title.isNullOrBlank() -> TmdbMediaType.MOVIE
+            resolvedYear != null || embeddedTitleClean != null -> TmdbMediaType.MOVIE
             else -> TmdbMediaType.UNKNOWN
         }
 
         val shouldQuery = !isPersonalClip &&
             chosenTitle.length >= 2 &&
-            chosenTitle.any { it.isLetter() }
+            chosenTitle.count { it.isLetter() } >= 2 &&
+            !GENERIC_FILENAME_PATTERN.matches(chosenTitle)
 
         return ParsedVideoQuery(
             title = chosenTitle,
@@ -195,13 +244,21 @@ object VideoMetadataParser {
 
     private fun extractYear(text: String): Int? = YEAR_PATTERN.findAll(text)
         .mapNotNull { it.groupValues[1].toIntOrNull() }
-        .filter { it in 1900..2099 }
+        .filter { it in 1920..2035 }
         .lastOrNull()
 
     private fun cleanRawTitle(raw: String): String {
         var cleaned = raw
             .replace(
                 BRACKETED_TAGS,
+                " ",
+            )
+            .replace(
+                LEADING_SITE_PREFIX,
+                "",
+            )
+            .replace(
+                INLINE_URL_OR_HANDLE,
                 " ",
             )
             .replace(
@@ -228,7 +285,11 @@ object VideoMetadataParser {
                 ' ',
             )
             .replace(
-                Regex("""\s*-\s*$"""),
+                Regex("""^[\s\-–—:|]+"""),
+                "",
+            )
+            .replace(
+                Regex("""[\s\-–—:|]+$"""),
                 "",
             )
             .replace(
@@ -245,5 +306,5 @@ object VideoMetadataParser {
     }
 
     private fun String.isMeaningful(): Boolean =
-        length >= 2 && any { it.isLetter() } && !GENERIC_FILENAME_PATTERN.matches(this)
+        length >= 2 && count { it.isLetter() } >= 2 && !GENERIC_FILENAME_PATTERN.matches(this)
 }

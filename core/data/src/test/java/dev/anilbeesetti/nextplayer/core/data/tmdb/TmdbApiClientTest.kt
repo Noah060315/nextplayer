@@ -154,4 +154,38 @@ class TmdbApiClientTest {
         )
         assertNull(match)
     }
+
+    @Test
+    fun rejectsUnrelatedPopularResultInsteadOfReturningWrongTitle() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(
+                    """
+                    {
+                      "results": [
+                        {
+                          "id": 999,
+                          "title": "Completely Unrelated Blockbuster",
+                          "poster_path": "/wrong.jpg",
+                          "release_date": "2024-05-01",
+                          "vote_average": 8.5,
+                          "popularity": 500.0
+                        }
+                      ]
+                    }
+                    """.trimIndent(),
+                ),
+        )
+
+        val match = client.search(
+            query = ParsedVideoQuery(
+                title = "My Family Birthday Trip",
+                mediaType = TmdbMediaType.UNKNOWN,
+            ),
+            apiKey = "test-v3-key",
+        )
+
+        assertNull(match)
+    }
 }

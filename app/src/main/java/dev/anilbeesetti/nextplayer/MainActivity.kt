@@ -86,6 +86,7 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
 import dev.anilbeesetti.nextplayer.core.common.service.system.SystemService
 import dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService
+import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.ThemeConfig
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalNavigationBottomPadding
@@ -186,6 +187,13 @@ class MainActivity : FragmentActivity() {
             val playerPreferences by viewModel.playerPreferences.collectAsStateWithLifecycle()
             val shouldUseDarkTheme = shouldUseDarkTheme(state = state)
             val useFrostedGlass = shouldUseFrostedGlass(state = state)
+            val glassPrefs = (state as? MainActivityUiState.Success)?.preferences
+            val glassTransparency = glassPrefs?.frostedGlassTransparency
+                ?: ApplicationPreferences.DEFAULT_FROSTED_GLASS_TRANSPARENCY
+            val glassBlurIntensity = glassPrefs?.frostedGlassBlurIntensity
+                ?: ApplicationPreferences.DEFAULT_FROSTED_GLASS_BLUR_INTENSITY
+            val glassLook = glassPrefs?.frostedGlassLook
+                ?: ApplicationPreferences.DEFAULT_FROSTED_GLASS_LOOK
             val density = LocalDensity.current
 
             var isWindowBlurEnabled by remember {
@@ -213,15 +221,22 @@ class MainActivity : FragmentActivity() {
             LaunchedEffect(
                 useFrostedGlass,
                 isWindowBlurEnabled,
+                glassBlurIntensity,
                 density,
             ) {
                 if (useFrostedGlass) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
                     window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val radiusPx = with(density) { 40.dp.roundToPx() }.coerceIn(
-                            24,
-                            96,
+                        val targetDp = (
+                            glassBlurIntensity.coerceIn(
+                                0f,
+                                1f,
+                            ) * 64f
+                            ).dp
+                        val radiusPx = with(density) { targetDp.roundToPx() }.coerceIn(
+                            0,
+                            140,
                         )
                         runCatching {
                             window.setBackgroundBlurRadius(if (isWindowBlurEnabled) radiusPx else 0)
@@ -255,6 +270,9 @@ class MainActivity : FragmentActivity() {
                     enabled = useFrostedGlass,
                     darkTheme = shouldUseDarkTheme,
                     isWindowBlurActive = useFrostedGlass && isWindowBlurEnabled,
+                    transparency = glassTransparency,
+                    blurIntensity = glassBlurIntensity,
+                    glassLook = glassLook,
                 )
                 CompositionLocalProvider(LocalFrostedGlass provides frostedGlass) {
                     Surface(

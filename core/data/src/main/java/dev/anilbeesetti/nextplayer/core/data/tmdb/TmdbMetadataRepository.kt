@@ -47,23 +47,30 @@ class LocalTmdbMetadataRepository(
     override suspend fun syncVideos(videos: List<Video>, forceRefresh: Boolean) {
         if (videos.isEmpty()) return
         withContext(Dispatchers.IO) {
-            val apiKey = effectiveApiKey(
-                preferencesRepository.applicationPreferences.value.tmdbApiKey,
-            )
+            val currentPrefs = preferencesRepository.applicationPreferences.value
+            val apiKey = effectiveApiKey(currentPrefs.tmdbApiKey)
             val hasApiKey = apiKey.isNotEmpty()
+            val needsParserUpgrade = currentPrefs.tmdbParserVersion < CURRENT_PARSER_VERSION
             val cachedByUri = tmdbMetadataDao.getAll().associateBy { it.uriString }
 
             val videosToProcess = videos.filter { video ->
                 val existing = cachedByUri[video.uriString]
                 when {
-                    forceRefresh -> true
+                    forceRefresh || needsParserUpgrade -> true
                     existing == null -> true
                     existing.sourceModified != video.dateModified -> true
                     hasApiKey && !existing.syncedWithTmdbKey -> true
                     else -> false
                 }
             }
-            if (videosToProcess.isEmpty()) return@withContext
+            if (videosToProcess.isEmpty()) {
+                if (needsParserUpgrade) {
+                    preferencesRepository.updateApplicationPreferences {
+                        it.copy(tmdbParserVersion = CURRENT_PARSER_VERSION)
+                    }
+                }
+                return@withContext
+            }
 
             // Deduplicate TMDB lookups across episodes of the same show within a single sync pass.
             val searchCache = ConcurrentHashMap<QueryCacheKey, TmdbSearchMatch?>()
@@ -88,6 +95,11 @@ class LocalTmdbMetadataRepository(
 
             if (updatedEntities.isNotEmpty()) {
                 tmdbMetadataDao.upsertAll(updatedEntities)
+            }
+            if (needsParserUpgrade) {
+                preferencesRepository.updateApplicationPreferences {
+                    it.copy(tmdbParserVersion = CURRENT_PARSER_VERSION)
+                }
             }
         }
     }
@@ -178,6 +190,7 @@ class LocalTmdbMetadataRepository(
 
     private companion object {
         const val MAX_CONCURRENT_PROBES = 3
+        const val CURRENT_PARSER_VERSION = 2
     }
 }
 

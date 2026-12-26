@@ -126,4 +126,79 @@ class GetHomeTitlesUseCaseTest {
             film.releaseYear,
         )
     }
+
+    @Test
+    fun reportsPartialWatchProgressAcrossSeriesEpisodes() = runTest {
+        val ep1 = Video.sample.copy(
+            id = 1,
+            uriString = "content://video/1",
+            path = "/storage/emulated/0/Shows/Dark.S01E01.mkv",
+            parentPath = "/storage/emulated/0/Shows",
+            nameWithExtension = "Dark.S01E01.mkv",
+            duration = 3_600_000L,
+            playbackPosition = 1_800_000L,
+        )
+        val ep2 = Video.sample.copy(
+            id = 2,
+            uriString = "content://video/2",
+            path = "/storage/emulated/0/Shows/Dark.S01E02.mkv",
+            parentPath = "/storage/emulated/0/Shows",
+            nameWithExtension = "Dark.S01E02.mkv",
+            duration = 3_600_000L,
+            playbackPosition = 0L,
+        )
+
+        val mediaRepo = FakeMediaRepository().apply {
+            videos.addAll(
+                listOf(
+                    ep1,
+                    ep2,
+                ),
+            )
+        }
+        val prefsRepo = FakePreferencesRepository()
+        val metadataFlow = MutableStateFlow(
+            mapOf(
+                ep1.uriString to VideoTitleMetadata(
+                    uriString = ep1.uriString,
+                    parsedTitle = "Dark",
+                    seasonNumber = 1,
+                    episodeNumber = 1,
+                    mediaType = TmdbMediaType.TV,
+                    tmdbId = 70523,
+                    title = "Dark",
+                ),
+                ep2.uriString to VideoTitleMetadata(
+                    uriString = ep2.uriString,
+                    parsedTitle = "Dark",
+                    seasonNumber = 1,
+                    episodeNumber = 2,
+                    mediaType = TmdbMediaType.TV,
+                    tmdbId = 70523,
+                    title = "Dark",
+                ),
+            ),
+        )
+        val fakeTmdbRepo = object : TmdbMetadataRepository {
+            override fun observeAllMetadata(): Flow<Map<String, VideoTitleMetadata>> = metadataFlow
+            override fun effectiveApiKey(configuredKey: String): String = "demo-key"
+            override suspend fun syncVideos(videos: List<Video>, forceRefresh: Boolean) = Unit
+            override suspend fun clearCache() = Unit
+        }
+
+        val useCase = GetHomeTitlesUseCase(
+            mediaRepository = mediaRepo,
+            tmdbMetadataRepository = fakeTmdbRepo,
+            preferencesRepository = prefsRepo,
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+        val content = useCase().first()
+        val show = content.titleGroups.single()
+        assertEquals(
+            0.25f,
+            requireNotNull(show.playedPercentage),
+            0.001f,
+        )
+    }
 }

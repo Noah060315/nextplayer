@@ -681,5 +681,15 @@
         <item quantity="other">%d episodes</item>
     </plurals>
     <string name="frosted_glass">Frosted glass wallpaper</string>
-    <string name="frosted_glass_desc">Blend surfaces with your live system wallpaper automatically</string>
+    <string name="frosted_glass_desc">Blend clear frosted surfaces with your live system wallpaper</string>
+    <string name="frosted_glass_transparency">Transparency</string>
+    <string name="frosted_glass_intensity">Frost intensity</string>
+    <string name="frosted_glass_look">Glass look</string>
+    <string name="frosted_glass_controls">Frosted glass</string>
+    <string name="title_shape">Title shape</string>
+    <string name="title_shape_rounded">Rounded</string>
+    <string name="title_shape_squircle">Pill</string>
+    <string name="title_shape_arch">Arch</string>
+    <string name="title_shape_cut">Cut</string>
+    <string name="title_shape_sharp">Sharp</string>
 </resources>

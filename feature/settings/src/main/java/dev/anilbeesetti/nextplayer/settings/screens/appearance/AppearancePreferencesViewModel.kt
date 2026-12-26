@@ -53,6 +53,18 @@ class AppearancePreferencesViewModel(
                 toggleUseHighContrastDarkTheme()
 
             is AppearancePreferencesEvent.ToggleUseFrostedGlass -> toggleUseFrostedGlass()
+
+            is AppearancePreferencesEvent.UpdateFrostedGlassTransparency ->
+                updateFrostedGlassTransparency(action.value)
+
+            is AppearancePreferencesEvent.UpdateFrostedGlassBlurIntensity ->
+                updateFrostedGlassBlurIntensity(action.value)
+
+            is AppearancePreferencesEvent.UpdateFrostedGlassLook ->
+                updateFrostedGlassLook(action.value)
+
+            is AppearancePreferencesEvent.UpdateTitleCardShape ->
+                updateTitleCardShape(action.shape)
         }
     }
 
@@ -105,6 +117,53 @@ class AppearancePreferencesViewModel(
             }
         }
     }
+
+    private fun updateFrostedGlassTransparency(value: Float) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(
+                    frostedGlassTransparency = value.coerceIn(
+                        0f,
+                        1f,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun updateFrostedGlassBlurIntensity(value: Float) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(
+                    frostedGlassBlurIntensity = value.coerceIn(
+                        0f,
+                        1f,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun updateFrostedGlassLook(value: Float) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(
+                    frostedGlassLook = value.coerceIn(
+                        0f,
+                        1f,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun updateTitleCardShape(shape: dev.anilbeesetti.nextplayer.core.model.TitleCardShape) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(titleCardShape = shape)
+            }
+        }
+    }
 }
 
 @Stable
@@ -122,8 +181,15 @@ sealed interface AppearancePreferencesEvent {
     data object ToggleUseDynamicColors : AppearancePreferencesEvent
     data object ToggleUseHighContrastDarkTheme : AppearancePreferencesEvent
     data object ToggleUseFrostedGlass : AppearancePreferencesEvent
+    data class UpdateFrostedGlassTransparency(val value: Float) : AppearancePreferencesEvent
+    data class UpdateFrostedGlassBlurIntensity(val value: Float) : AppearancePreferencesEvent
+    data class UpdateFrostedGlassLook(val value: Float) : AppearancePreferencesEvent
+    data class UpdateTitleCardShape(
+        val shape: dev.anilbeesetti.nextplayer.core.model.TitleCardShape,
+    ) : AppearancePreferencesEvent
 }
 
 sealed interface AppearancePreferenceDialog {
     data object Theme : AppearancePreferenceDialog
+    data object TitleShape : AppearancePreferenceDialog
 }

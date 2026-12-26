@@ -83,6 +83,8 @@ import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.plus
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.toArtworkShape
+import dev.anilbeesetti.nextplayer.core.ui.theme.toCardShape
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.SelectionManager
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.rememberSelectionManager
 import java.util.Locale
@@ -184,6 +186,7 @@ fun TitlesHomeView(
                     ContinueWatchingCard(
                         video = recentlyPlayedVideo,
                         titleGroup = recentTitleGroup,
+                        preferences = preferences,
                         onClick = { onVideoClick(recentlyPlayedVideo.uriString.toUri()) },
                     )
                 }
@@ -436,10 +439,16 @@ private fun TmdbSetupBanner(onConfigureClick: () -> Unit, onDismissClick: () -> 
 }
 
 @Composable
-private fun ContinueWatchingCard(video: Video, titleGroup: MediaTitleGroup?, onClick: () -> Unit) {
+private fun ContinueWatchingCard(
+    video: Video,
+    titleGroup: MediaTitleGroup?,
+    preferences: ApplicationPreferences,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = RoundedCornerShape(18.dp)
+    val shape = preferences.titleCardShape.toCardShape()
+    val artworkShape = preferences.titleCardShape.toArtworkShape()
     val displayTitle = titleGroup?.title ?: video.displayName
     val episodeTag = titleGroup?.episodes
         ?.firstOrNull { it.video.uriString == video.uriString }
@@ -469,7 +478,7 @@ private fun ContinueWatchingCard(video: Video, titleGroup: MediaTitleGroup?, onC
             modifier = Modifier
                 .width(104.dp)
                 .aspectRatio(16f / 10f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(artworkShape)
                 .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         ) {
             AsyncImage(
@@ -481,16 +490,10 @@ private fun ContinueWatchingCard(video: Video, titleGroup: MediaTitleGroup?, onC
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            video.playedPercentage?.let { progress ->
-                ProgressStrip(
-                    progress = progress,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
-            }
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = stringResource(R.string.continue_watching),
@@ -505,6 +508,9 @@ private fun ContinueWatchingCard(video: Video, titleGroup: MediaTitleGroup?, onC
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (preferences.showPlayedProgress) {
+                UnderTitleProgressBar(progress = video.playedPercentage ?: 0f)
+            }
             val subtitle = listOfNotNull(
                 episodeTag,
                 video.formattedDuration.takeIf { it.isNotBlank() },
@@ -548,7 +554,8 @@ private fun TitlePosterCard(
 ) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = preferences.titleCardShape.toCardShape()
+    val artworkShape = preferences.titleCardShape.toArtworkShape()
 
     Column(
         modifier = modifier
@@ -587,7 +594,7 @@ private fun TitlePosterCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(artworkShape)
                 .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         ) {
             Icon(
@@ -677,22 +684,14 @@ private fun TitlePosterCard(
                     shape = RoundedCornerShape(6.dp),
                 )
             }
-            if (preferences.showPlayedProgress) {
-                group.playedPercentage?.let { progress ->
-                    ProgressStrip(
-                        progress = progress,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-            }
         }
 
         Column(
             modifier = Modifier.padding(
-                horizontal = 2.dp,
+                horizontal = 4.dp,
                 vertical = 2.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = group.title,
@@ -706,6 +705,9 @@ private fun TitlePosterCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (preferences.showPlayedProgress) {
+                UnderTitleProgressBar(progress = group.playedPercentage ?: 0f)
+            }
             val metaLine = buildMetadataLine(group)
             if (metaLine.isNotBlank()) {
                 Text(
@@ -733,7 +735,8 @@ private fun TitleListCard(
 ) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = preferences.titleCardShape.toCardShape()
+    val artworkShape = preferences.titleCardShape.toArtworkShape()
 
     Row(
         modifier = modifier
@@ -773,7 +776,7 @@ private fun TitleListCard(
             modifier = Modifier
                 .width(74.dp)
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(artworkShape)
                 .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         ) {
             Icon(
@@ -795,19 +798,11 @@ private fun TitleListCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (preferences.showPlayedProgress) {
-                group.playedPercentage?.let { progress ->
-                    ProgressStrip(
-                        progress = progress,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
-            }
         }
 
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
                 text = group.title,
@@ -821,6 +816,10 @@ private fun TitleListCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+
+            if (preferences.showPlayedProgress) {
+                UnderTitleProgressBar(progress = group.playedPercentage ?: 0f)
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1059,6 +1058,31 @@ private fun EpisodeRow(episode: TitleEpisode, onClick: () -> Unit) {
             contentDescription = stringResource(R.string.play),
             tint = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+@Composable
+private fun UnderTitleProgressBar(progress: Float, modifier: Modifier = Modifier) {
+    val clamped = progress.coerceIn(
+        0f,
+        1f,
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction = clamped)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
     }
 }
 

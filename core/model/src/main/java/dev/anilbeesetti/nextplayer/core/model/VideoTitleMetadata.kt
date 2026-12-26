@@ -90,7 +90,19 @@ data class MediaTitleGroup(
         get() = if (episodes.size == 1) {
             episodes.first().video.playedPercentage
         } else {
-            val watchedCount = episodes.count { (it.video.playedPercentage ?: 0f) >= 0.9f }
-            if (watchedCount > 0) watchedCount.toFloat() / episodes.size.toFloat() else null
+            val totalProgress = episodes.sumOf {
+                (it.video.playedPercentage ?: 0f).coerceIn(
+                    0f,
+                    1f,
+                ).toDouble()
+            }
+            if (totalProgress > 0.0) {
+                (totalProgress / episodes.size.toDouble()).toFloat().coerceIn(
+                    0f,
+                    1f,
+                )
+            } else {
+                null
+            }
         }
 }

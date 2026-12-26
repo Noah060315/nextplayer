@@ -22,9 +22,12 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.anilbeesetti.nextplayer.core.model.ThemeConfig
+import dev.anilbeesetti.nextplayer.core.model.TitleCardShape
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.components.ClickablePreferenceItem
 import dev.anilbeesetti.nextplayer.core.ui.components.ListSectionTitle
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
+import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSlider
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSwitch
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSwitchWithDivider
 import dev.anilbeesetti.nextplayer.core.ui.components.RadioTextButton
@@ -38,6 +41,7 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.core.ui.theme.supportsDynamicTheming
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
 import dev.anilbeesetti.nextplayer.settings.extensions.name
+import kotlin.math.roundToInt
 
 @Composable
 fun AppearancePreferencesScreen(viewModel: AppearancePreferencesViewModel) {
@@ -133,14 +137,78 @@ private fun AppearancePreferencesScreenContent(
                         isLastItem = false,
                     )
                 }
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.title_shape),
+                    description = state.preferences.titleCardShape.displayName(),
+                    icon = NextIcons.Style,
+                    onClick = {
+                        onAction(
+                            AppearancePreferencesEvent.ShowDialog(
+                                value = AppearancePreferenceDialog.TitleShape,
+                            ),
+                        )
+                    },
+                    isLastItem = true,
+                )
+            }
+
+            ListSectionTitle(text = stringResource(id = R.string.frosted_glass_controls))
+            Column(
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
                 PreferenceSwitch(
                     title = stringResource(id = R.string.frosted_glass),
                     description = stringResource(id = R.string.frosted_glass_desc),
                     icon = NextIcons.Blur,
                     isChecked = state.preferences.useFrostedGlass,
                     onClick = { onAction(AppearancePreferencesEvent.ToggleUseFrostedGlass) },
-                    isLastItem = true,
+                    isFirstItem = true,
+                    isLastItem = !state.preferences.useFrostedGlass,
                 )
+                if (state.preferences.useFrostedGlass) {
+                    PreferenceSlider(
+                        title = stringResource(id = R.string.frosted_glass_transparency),
+                        description = "${
+                            (state.preferences.frostedGlassTransparency * 100f).roundToInt()
+                        }%",
+                        icon = NextIcons.Brightness,
+                        value = state.preferences.frostedGlassTransparency,
+                        valueRange = 0f..1f,
+                        onValueChange = {
+                            onAction(AppearancePreferencesEvent.UpdateFrostedGlassTransparency(it))
+                        },
+                        isFirstItem = false,
+                        isLastItem = false,
+                    )
+                    PreferenceSlider(
+                        title = stringResource(id = R.string.frosted_glass_intensity),
+                        description = "${
+                            (state.preferences.frostedGlassBlurIntensity * 100f).roundToInt()
+                        }%",
+                        icon = NextIcons.Blur,
+                        value = state.preferences.frostedGlassBlurIntensity,
+                        valueRange = 0f..1f,
+                        onValueChange = {
+                            onAction(AppearancePreferencesEvent.UpdateFrostedGlassBlurIntensity(it))
+                        },
+                        isFirstItem = false,
+                        isLastItem = false,
+                    )
+                    PreferenceSlider(
+                        title = stringResource(id = R.string.frosted_glass_look),
+                        description = "${
+                            (state.preferences.frostedGlassLook * 100f).roundToInt()
+                        }%",
+                        icon = NextIcons.Appearance,
+                        value = state.preferences.frostedGlassLook,
+                        valueRange = 0f..1f,
+                        onValueChange = {
+                            onAction(AppearancePreferencesEvent.UpdateFrostedGlassLook(it))
+                        },
+                        isFirstItem = false,
+                        isLastItem = true,
+                    )
+                }
             }
         }
 
@@ -169,9 +237,42 @@ private fun AppearancePreferencesScreenContent(
                         }
                     }
                 }
+
+                AppearancePreferenceDialog.TitleShape -> {
+                    OptionsDialog(
+                        text = stringResource(id = R.string.title_shape),
+                        onDismissClick = {
+                            onAction(AppearancePreferencesEvent.ShowDialog(value = null))
+                        },
+                    ) {
+                        items(TitleCardShape.entries.toTypedArray()) { shapeOption ->
+                            RadioTextButton(
+                                text = shapeOption.displayName(),
+                                selected = (shapeOption == state.preferences.titleCardShape),
+                                onClick = {
+                                    onAction(
+                                        AppearancePreferencesEvent.UpdateTitleCardShape(
+                                            shape = shapeOption,
+                                        ),
+                                    )
+                                    onAction(AppearancePreferencesEvent.ShowDialog(value = null))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TitleCardShape.displayName(): String = when (this) {
+    TitleCardShape.ROUNDED -> stringResource(id = R.string.title_shape_rounded)
+    TitleCardShape.SQUIRCLE -> stringResource(id = R.string.title_shape_squircle)
+    TitleCardShape.ARCH -> stringResource(id = R.string.title_shape_arch)
+    TitleCardShape.CUT_CORNER -> stringResource(id = R.string.title_shape_cut)
+    TitleCardShape.SHARP -> stringResource(id = R.string.title_shape_sharp)
 }
 
 @PreviewLightDark

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
 import dev.anilbeesetti.nextplayer.core.model.MediaViewMode
 import dev.anilbeesetti.nextplayer.core.model.Sort
+import dev.anilbeesetti.nextplayer.core.model.TitleCardShape
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.CancelButton
 import dev.anilbeesetti.nextplayer.core.ui.components.DoneButton
@@ -42,6 +46,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.MediaLayoutAndSortSettings
 import dev.anilbeesetti.nextplayer.core.ui.components.NextDialog
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.feature.videopicker.extensions.name
+import kotlin.math.roundToInt
 
 @OptIn(
     ExperimentalLayoutApi::class,
@@ -104,6 +109,66 @@ fun QuickSettingsDialog(
                     },
                 )
                 HorizontalDivider(modifier = Modifier.padding(top = 16.dp))
+                DialogSectionTitle(text = stringResource(R.string.title_shape))
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(align = Alignment.Top),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TitleCardShape.entries.forEach { shapeOption ->
+                        FilterChip(
+                            selected = preferences.titleCardShape == shapeOption,
+                            onClick = {
+                                preferences = preferences.copy(titleCardShape = shapeOption)
+                            },
+                            label = { Text(text = shapeOption.label()) },
+                        )
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
+                DialogSectionTitle(text = stringResource(R.string.frosted_glass_controls))
+                FieldChip(
+                    label = stringResource(id = R.string.frosted_glass),
+                    selected = preferences.useFrostedGlass,
+                    onClick = {
+                        val updated = preferences.copy(
+                            useFrostedGlass = !preferences.useFrostedGlass,
+                        )
+                        preferences = updated
+                        updatePreferences(updated)
+                    },
+                )
+                if (preferences.useFrostedGlass) {
+                    GlassAdjustmentBar(
+                        label = stringResource(id = R.string.frosted_glass_transparency),
+                        value = preferences.frostedGlassTransparency,
+                        onValueChange = { value ->
+                            val updated = preferences.copy(frostedGlassTransparency = value)
+                            preferences = updated
+                            updatePreferences(updated)
+                        },
+                    )
+                    GlassAdjustmentBar(
+                        label = stringResource(id = R.string.frosted_glass_intensity),
+                        value = preferences.frostedGlassBlurIntensity,
+                        onValueChange = { value ->
+                            val updated = preferences.copy(frostedGlassBlurIntensity = value)
+                            preferences = updated
+                            updatePreferences(updated)
+                        },
+                    )
+                    GlassAdjustmentBar(
+                        label = stringResource(id = R.string.frosted_glass_look),
+                        value = preferences.frostedGlassLook,
+                        onValueChange = { value ->
+                            val updated = preferences.copy(frostedGlassLook = value)
+                            preferences = updated
+                            updatePreferences(updated)
+                        },
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.padding(top = 12.dp))
                 DialogSectionTitle(text = stringResource(R.string.fields))
                 FlowRow(
                     modifier = Modifier
@@ -193,6 +258,49 @@ fun QuickSettingsDialog(
         },
         dismissButton = { CancelButton(onClick = onDismiss) },
     )
+}
+
+@Composable
+private fun GlassAdjustmentBar(label: String, value: Float, onValueChange: (Float) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "${(value * 100f).roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = value.coerceIn(
+                0f,
+                1f,
+            ),
+            onValueChange = onValueChange,
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun TitleCardShape.label(): String = when (this) {
+    TitleCardShape.ROUNDED -> stringResource(id = R.string.title_shape_rounded)
+    TitleCardShape.SQUIRCLE -> stringResource(id = R.string.title_shape_squircle)
+    TitleCardShape.ARCH -> stringResource(id = R.string.title_shape_arch)
+    TitleCardShape.CUT_CORNER -> stringResource(id = R.string.title_shape_cut)
+    TitleCardShape.SHARP -> stringResource(id = R.string.title_shape_sharp)
 }
 
 @Composable

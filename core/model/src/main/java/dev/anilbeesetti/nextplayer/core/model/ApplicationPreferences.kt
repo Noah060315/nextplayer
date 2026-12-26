@@ -10,6 +10,10 @@ data class ApplicationPreferences(
     val useHighContrastDarkTheme: Boolean = false,
     val useDynamicColors: Boolean = true,
     val useFrostedGlass: Boolean = true,
+    val frostedGlassTransparency: Float = DEFAULT_FROSTED_GLASS_TRANSPARENCY,
+    val frostedGlassBlurIntensity: Float = DEFAULT_FROSTED_GLASS_BLUR_INTENSITY,
+    val frostedGlassLook: Float = DEFAULT_FROSTED_GLASS_LOOK,
+    val titleCardShape: TitleCardShape = TitleCardShape.ROUNDED,
     val markLastPlayedMedia: Boolean = true,
     val isHistoryPaused: Boolean = false,
     val includeNetworkWatchHistory: Boolean = true,
@@ -17,6 +21,7 @@ data class ApplicationPreferences(
     val mediaViewMode: MediaViewMode = MediaViewMode.TITLES,
     val mediaLayoutMode: MediaLayoutMode = MediaLayoutMode.LIST,
     val tmdbApiKey: String = "",
+    val tmdbParserVersion: Int = 0,
 
     // Network browser
     val networkSortBy: Sort.By = Sort.By.TITLE,
@@ -43,5 +48,8 @@ data class ApplicationPreferences(
 
     companion object {
         const val DEFAULT_THUMBNAIL_FRAME_POSITION = 0.33f
+        const val DEFAULT_FROSTED_GLASS_TRANSPARENCY = 0.65f
+        const val DEFAULT_FROSTED_GLASS_BLUR_INTENSITY = 0.55f
+        const val DEFAULT_FROSTED_GLASS_LOOK = 0.55f
     }
 }
