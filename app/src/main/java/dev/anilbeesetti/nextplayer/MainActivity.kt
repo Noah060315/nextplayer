@@ -191,7 +191,7 @@ class MainActivity : FragmentActivity() {
             var isWindowBlurEnabled by remember {
                 mutableStateOf(
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        windowManager.isCrossWindowBlurEnabled,
+                        runCatching { windowManager.isCrossWindowBlurEnabled }.getOrDefault(false),
                 )
             }
 

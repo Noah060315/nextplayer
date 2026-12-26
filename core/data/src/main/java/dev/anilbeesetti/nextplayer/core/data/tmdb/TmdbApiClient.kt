@@ -29,13 +29,7 @@ interface TmdbApiClient {
 @Single(binds = [TmdbApiClient::class])
 class HttpTmdbApiClient : TmdbApiClient {
 
-    private var baseUrl: String = DEFAULT_BASE_URL
-
-    internal constructor(baseUrl: String) : this() {
-        this.baseUrl = baseUrl.trimEnd('/')
-    }
-
-    constructor()
+    internal var baseUrl: String = DEFAULT_BASE_URL
 
     private val json = Json {
         ignoreUnknownKeys = true

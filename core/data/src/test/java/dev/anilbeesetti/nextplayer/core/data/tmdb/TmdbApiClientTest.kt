@@ -21,7 +21,9 @@ class TmdbApiClientTest {
     fun setUp() {
         server = MockWebServer()
         server.start()
-        client = HttpTmdbApiClient(baseUrl = server.url("/3").toString())
+        client = HttpTmdbApiClient().apply {
+            baseUrl = server.url("/3").toString().trimEnd('/')
+        }
     }
 
     @After
