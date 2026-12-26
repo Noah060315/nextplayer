@@ -58,10 +58,17 @@ fun QuickSettingsDialog(
     onDismiss: () -> Unit,
     updatePreferences: (ApplicationPreferences) -> Unit,
 ) {
+    val initialPreferences = remember { applicationPreferences }
     var preferences by remember { mutableStateOf(value = applicationPreferences) }
+    val cancelChanges = {
+        if (preferences != initialPreferences) {
+            updatePreferences(initialPreferences)
+        }
+        onDismiss()
+    }
 
     NextDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = cancelChanges,
         title = { Text(text = stringResource(R.string.quick_settings)) },
         content = {
             HorizontalDivider()
@@ -120,7 +127,9 @@ fun QuickSettingsDialog(
                         FilterChip(
                             selected = preferences.titleCardShape == shapeOption,
                             onClick = {
-                                preferences = preferences.copy(titleCardShape = shapeOption)
+                                val updated = preferences.copy(titleCardShape = shapeOption)
+                                preferences = updated
+                                updatePreferences(updated)
                             },
                             label = { Text(text = shapeOption.label()) },
                         )
@@ -256,7 +265,7 @@ fun QuickSettingsDialog(
                 },
             )
         },
-        dismissButton = { CancelButton(onClick = onDismiss) },
+        dismissButton = { CancelButton(onClick = cancelChanges) },
     )
 }
 
@@ -274,6 +283,7 @@ private fun GlassAdjustmentBar(label: String, value: Float, onValueChange: (Floa
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.weight(1f))
             Text(

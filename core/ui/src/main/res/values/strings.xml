@@ -692,4 +692,19 @@
     <string name="title_shape_arch">Arch</string>
     <string name="title_shape_cut">Cut</string>
     <string name="title_shape_sharp">Sharp</string>
+    <string name="tmdb_season_number">Season %1$d</string>
+    <string name="tmdb_specials_season">Specials</string>
+    <string name="tmdb_other_episodes">Other episodes</string>
+    <string name="tmdb_all_seasons">All</string>
+    <string name="tmdb_play_season">Play season</string>
+    <plurals name="tmdb_season_count">
+        <item quantity="one">%d season</item>
+        <item quantity="other">%d seasons</item>
+    </plurals>
+    <string name="mark_as_watched">Mark as watched</string>
+    <string name="mark_as_unwatched">Mark as unwatched</string>
+    <string name="watched">Watched</string>
+    <string name="select_multiple">Select multiple</string>
+    <string name="marked_as_watched">Marked as watched</string>
+    <string name="marked_as_unwatched">Marked as unwatched</string>
 </resources>

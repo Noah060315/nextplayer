@@ -9,10 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -349,7 +351,166 @@ class MediaPickerScreenTest {
         assertTrue(MediaPickerAction.OnPlayVideo(movieVideo.uriString.toUri()) in actions)
 
         composeRule.onNodeWithText(text = "Breaking Bad").performClick()
-        composeRule.onNodeWithText(text = "S01E01 • Pilot").assertIsDisplayed()
-        composeRule.onNodeWithText(text = "S01E02 • Cat's in the Bag").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "E01").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "Pilot").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "E02").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "Cat's in the Bag").assertIsDisplayed()
+    }
+
+    @Test
+    fun multiSeasonSeriesSeparatesSeasonsWithFilterChipsAndLongPressEpisodeActions() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(application).grantPermissions(Manifest.permission.READ_MEDIA_VIDEO)
+        val actions = mutableListOf<MediaPickerAction>()
+        val s1Ep = Video.sample.copy(
+            id = 10,
+            uriString = "content://video/foundation_s1e7",
+            nameWithExtension = "Foundation (2021) - S01E07 - Mysteries and Martyrs.mkv",
+            playbackPosition = 0L,
+        )
+        val s2Ep = Video.sample.copy(
+            id = 11,
+            uriString = "content://video/foundation_s2e1",
+            nameWithExtension = "Foundation (2021) - S02E01 - In Seldon's Shadow.mkv",
+            playbackPosition = 0L,
+        )
+        val seriesGroup = dev.anilbeesetti.nextplayer.core.model.MediaTitleGroup(
+            id = "tmdb:tv:93740",
+            title = "Foundation",
+            mediaType = dev.anilbeesetti.nextplayer.core.model.TmdbMediaType.TV,
+            tmdbId = 93740,
+            releaseYear = 2021,
+            rating = 7.7,
+            isTmdbMatched = true,
+            episodes = listOf(
+                dev.anilbeesetti.nextplayer.core.model.TitleEpisode(
+                    video = s1Ep,
+                    seasonNumber = 1,
+                    episodeNumber = 7,
+                ),
+                dev.anilbeesetti.nextplayer.core.model.TitleEpisode(
+                    video = s2Ep,
+                    seasonNumber = 2,
+                    episodeNumber = 1,
+                ),
+            ),
+        )
+
+        composeRule.setContent {
+            NextPlayerTheme {
+                MediaPickerScreenContent(
+                    state = MediaPickerUiState(
+                        folderName = null,
+                        preferences = ApplicationPreferences(mediaViewMode = MediaViewMode.TITLES),
+                        mediaDataState = DataState.Success(
+                            value = MediaHolder(
+                                folders = emptyList(),
+                                videos = listOf(
+                                    s1Ep,
+                                    s2Ep,
+                                ),
+                            ),
+                        ),
+                        titleGroups = listOf(seriesGroup),
+                        hasConfiguredTmdbKey = true,
+                    ),
+                    onAction = actions::add,
+                )
+            }
+        }
+
+        // Open series sheet and verify Season 1 chip + section header and Season 2 chip render.
+        composeRule.onNodeWithText(text = "Foundation").performClick()
+        composeRule.onAllNodesWithText(text = "Season 1").assertCountEquals(2)
+        composeRule.onNodeWithText(text = "Season 2").assertIsDisplayed()
+        composeRule.onNodeWithText(text = "Mysteries and Martyrs").assertIsDisplayed()
+
+        // Switch to Season 2 and verify Season 2 header + episode appear.
+        composeRule.onNodeWithText(text = "Season 2").performClick()
+        composeRule.onAllNodesWithText(text = "Season 2").assertCountEquals(2)
+        composeRule.onNodeWithText(text = "In Seldon's Shadow").assertIsDisplayed()
+
+        // Long-press an episode row -> shows Mark as watched & Delete buttons.
+        composeRule.onNodeWithText(text = "In Seldon's Shadow").performTouchInput { longClick() }
+        val markWatchedLabel = application.getString(R.string.mark_as_watched)
+        val deleteLabel = application.getString(R.string.delete)
+        composeRule.onNodeWithText(text = markWatchedLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(text = deleteLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(text = markWatchedLabel).performClick()
+
+        assertTrue(
+            MediaPickerAction.SetVideosWatched(
+                uris = listOf(s2Ep.uriString),
+                watched = true,
+            ) in actions,
+        )
+    }
+
+    @Test
+    fun longPressOnMovieCardShowsWatchedAndDeleteAndDispatchesDelete() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(application).grantPermissions(Manifest.permission.READ_MEDIA_VIDEO)
+        val actions = mutableListOf<MediaPickerAction>()
+        val movieVideo = Video.sample.copy(
+            id = 20,
+            uriString = "content://video/movie_20",
+            nameWithExtension = "Dune.2021.mkv",
+            playbackPosition = 0L,
+        )
+        val movieGroup = dev.anilbeesetti.nextplayer.core.model.MediaTitleGroup(
+            id = "tmdb:movie:438631:${movieVideo.uriString}",
+            title = "Dune",
+            mediaType = dev.anilbeesetti.nextplayer.core.model.TmdbMediaType.MOVIE,
+            tmdbId = 438631,
+            releaseYear = 2021,
+            rating = 8.0,
+            isTmdbMatched = true,
+            episodes = listOf(
+                dev.anilbeesetti.nextplayer.core.model.TitleEpisode(video = movieVideo),
+            ),
+        )
+
+        composeRule.setContent {
+            NextPlayerTheme {
+                MediaPickerScreenContent(
+                    state = MediaPickerUiState(
+                        folderName = null,
+                        preferences = ApplicationPreferences(mediaViewMode = MediaViewMode.TITLES),
+                        mediaDataState = DataState.Success(
+                            value = MediaHolder(
+                                folders = emptyList(),
+                                videos = listOf(movieVideo),
+                            ),
+                        ),
+                        titleGroups = listOf(movieGroup),
+                        hasConfiguredTmdbKey = true,
+                    ),
+                    onAction = actions::add,
+                )
+            }
+        }
+
+        val markWatchedLabel = application.getString(R.string.mark_as_watched)
+        val deleteLabel = application.getString(R.string.delete)
+        composeRule.onNodeWithText(text = "Dune").performTouchInput { longClick() }
+        composeRule.onNodeWithText(text = markWatchedLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(text = deleteLabel).performClick()
+
+        val confirmRes = if (
+            dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService.supportsTrash()
+        ) {
+            R.string.move_to_trash
+        } else {
+            R.string.delete
+        }
+        val confirmLabel = application.getString(confirmRes)
+        composeRule.onNodeWithText(text = confirmLabel).performClick()
+
+        assertTrue(
+            actions.any {
+                it is MediaPickerAction.DeleteVideos &&
+                    it.uris == listOf(movieVideo.uriString.toUri())
+            },
+        )
     }
 }

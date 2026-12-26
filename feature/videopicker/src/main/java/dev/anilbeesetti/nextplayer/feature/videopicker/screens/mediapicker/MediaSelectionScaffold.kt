@@ -89,6 +89,9 @@ import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.SelectionAction
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.vault.PinDotsIndicator
 import dev.anilbeesetti.nextplayer.feature.videopicker.composables.vault.PinKeypad
@@ -116,6 +119,21 @@ internal fun MediaSelectionScaffold(
     var showDeleteVideosConfirmation by rememberSaveable { mutableStateOf(value = false) }
     val selectedItemsSize = selectionManager.selectionItems.size
     val totalItemsSize = mediaHolder?.run { folders.size + videos.size } ?: 0
+    val selectedVideos = remember(
+        selectionManager.selectionItems,
+        mediaHolder,
+        state.titleGroups,
+    ) {
+        val selectedUris = selectionManager.selectionItems
+            .filterIsInstance<SelectionItem.Video>()
+            .mapTo(mutableSetOf()) { it.uriString }
+        val pool = (
+            mediaHolder?.videos.orEmpty() +
+                state.titleGroups.flatMap { it.videos }
+            ).distinctBy { it.uriString }
+        pool.filter { it.uriString in selectedUris }
+    }
+    val allSelectedWatched = selectedVideos.isNotEmpty() && selectedVideos.all { it.isWatched }
 
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
@@ -188,8 +206,18 @@ internal fun MediaSelectionScaffold(
                 showRenameAction = selectionManager.isSingleVideoSelected,
                 showInfoAction = selectionManager.isSingleVideoSelected,
                 showHideAction = selectionManager.selectionItems.isNotEmpty(),
+                allSelectedWatched = allSelectedWatched,
                 onPlayAction = {
                     onAction(MediaPickerAction.PlaySelectedItems(selectionManager.selectionItems))
+                    selectionManager.exitSelectionMode()
+                },
+                onToggleWatchedAction = {
+                    onAction(
+                        MediaPickerAction.SetSelectedItemsWatched(
+                            selectionItems = selectionManager.selectionItems,
+                            watched = !allSelectedWatched,
+                        ),
+                    )
                     selectionManager.exitSelectionMode()
                 },
                 onAddToPlaylistAction = {
@@ -233,7 +261,8 @@ internal fun MediaSelectionScaffold(
             )
         },
         floatingActionButton = floatingActionButton,
-        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
+        containerColor = frostedScaffoldContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         content = content,
     )
 
@@ -334,7 +363,12 @@ private fun TransferProgressDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = if (LocalFrostedGlass.current.isEnabled) {
+                LocalFrostedGlass.current.modalGlass
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column(
                 modifier = Modifier
@@ -427,7 +461,7 @@ private fun ProgressSection(label: String, fraction: Float?) {
 }
 
 @Composable
-private fun DeleteConfirmationDialog(
+internal fun DeleteConfirmationDialog(
     modifier: Modifier = Modifier,
     selectionItems: Set<SelectionItem>,
     trashSupported: Boolean,
@@ -614,7 +648,12 @@ private fun SetupVaultPinDialog(onDismiss: () -> Unit, onPinConfirmed: (String) 
                 Modifier.fillMaxWidth()
             },
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = if (LocalFrostedGlass.current.isEnabled) {
+                LocalFrostedGlass.current.modalGlass
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             if (isTv) {
                 // Landscape TV: info on the left, keypad on the right so it fits a short screen.
@@ -898,7 +937,9 @@ private fun SelectionActionsSheet(
     showRenameAction: Boolean,
     showInfoAction: Boolean,
     showHideAction: Boolean,
+    allSelectedWatched: Boolean,
     onPlayAction: () -> Unit,
+    onToggleWatchedAction: () -> Unit,
     onAddToPlaylistAction: () -> Unit,
     onRenameAction: () -> Unit,
     onShareAction: () -> Unit,
@@ -910,6 +951,7 @@ private fun SelectionActionsSheet(
 ) {
     val context = LocalContext.current
     val isTv = remember { context.isTelevision }
+    val glass = LocalFrostedGlass.current
     val firstActionFocusRequester = remember { FocusRequester() }
     AnimatedVisibility(
         modifier = modifier.windowInsetsPadding(
@@ -928,11 +970,22 @@ private fun SelectionActionsSheet(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .fillMaxWidth()
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = shape,
+                    .then(
+                        if (glass.isEnabled) {
+                            Modifier.frostedGlassSurface(
+                                shape = shape,
+                                palette = glass,
+                                chrome = true,
+                            )
+                        } else {
+                            Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = shape,
+                                )
+                                .clip(shape = shape)
+                        },
                     )
-                    .clip(shape = shape)
                     .horizontalScroll(state = rememberScrollState())
                     .thenIf(condition = isTv) {
                         focusRestorer(fallback = firstActionFocusRequester).focusGroup()
@@ -954,6 +1007,28 @@ private fun SelectionActionsSheet(
                     imageVector = NextIcons.Play,
                     title = stringResource(R.string.play),
                     onClick = onPlayAction,
+                )
+                SelectionAction(
+                    isTv = isTv,
+                    imageVector = if (allSelectedWatched) {
+                        NextIcons.CheckBoxOutline
+                    } else {
+                        NextIcons.CheckBox
+                    },
+                    title = stringResource(
+                        if (allSelectedWatched) {
+                            R.string.mark_as_unwatched
+                        } else {
+                            R.string.mark_as_watched
+                        },
+                    ),
+                    onClick = onToggleWatchedAction,
+                )
+                SelectionAction(
+                    isTv = isTv,
+                    imageVector = NextIcons.Delete,
+                    title = stringResource(id = R.string.delete),
+                    onClick = onDeleteAction,
                 )
                 SelectionAction(
                     isTv = isTv,
@@ -1003,12 +1078,6 @@ private fun SelectionActionsSheet(
                         onClick = onHideAction,
                     )
                 }
-                SelectionAction(
-                    isTv = isTv,
-                    imageVector = NextIcons.Delete,
-                    title = stringResource(id = R.string.delete),
-                    onClick = onDeleteAction,
-                )
             }
         }
     }

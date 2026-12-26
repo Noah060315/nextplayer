@@ -75,4 +75,85 @@ class VideoTest {
             ),
         )
     }
+
+    @Test
+    fun watchedPositionMarksVideoAsWatchedAndZeroMarksUnwatched() {
+        val watched = Video.sample.copy(
+            duration = 1_000L,
+            playbackPosition = Video.WATCHED_POSITION,
+        )
+        val unwatched = Video.sample.copy(
+            duration = 1_000L,
+            playbackPosition = 0L,
+        )
+
+        assertEquals(
+            1f,
+            watched.playedPercentage,
+        )
+        assertTrue(watched.isWatched)
+        assertFalse(unwatched.isWatched)
+    }
+
+    @Test
+    fun mediaTitleGroupSeparatesSeasonsInOrderWithNullLast() {
+        val s2e1 = TitleEpisode(
+            video = Video.sample.copy(
+                id = 1,
+                uriString = "content://video/s2e1",
+                nameWithExtension = "Foundation (2021) - S02E01 - In Seldon's Shadow.mkv",
+            ),
+            seasonNumber = 2,
+            episodeNumber = 1,
+        )
+        val unknownEp = TitleEpisode(
+            video = Video.sample.copy(
+                id = 2,
+                uriString = "content://video/special",
+                nameWithExtension = "Foundation Bonus.mkv",
+            ),
+            seasonNumber = null,
+            episodeNumber = null,
+        )
+        val s1e7 = TitleEpisode(
+            video = Video.sample.copy(
+                id = 3,
+                uriString = "content://video/s1e7",
+                nameWithExtension = "Foundation (2021) - S01E07 - Mysteries and Martyrs.mkv",
+            ),
+            seasonNumber = 1,
+            episodeNumber = 7,
+        )
+        val group = MediaTitleGroup(
+            id = "tmdb:tv:93740",
+            title = "Foundation",
+            mediaType = TmdbMediaType.TV,
+            episodes = listOf(
+                s2e1,
+                unknownEp,
+                s1e7,
+            ),
+        )
+
+        assertEquals(
+            listOf(
+                1,
+                2,
+                null,
+            ),
+            group.seasons.map { it.seasonNumber },
+        )
+        assertEquals(
+            2,
+            group.distinctSeasonCount,
+        )
+        assertEquals(
+            "Mysteries and Martyrs",
+            s1e7.cleanDisplayTitle("Foundation"),
+        )
+        assertEquals(
+            "In Seldon's Shadow",
+            s2e1.cleanDisplayTitle("Foundation"),
+        )
+    }
 }

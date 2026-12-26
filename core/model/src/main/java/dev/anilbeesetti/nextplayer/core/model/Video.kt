@@ -33,8 +33,13 @@ data class Video(
             else -> playbackPosition.toFloat() / duration.toFloat()
         }
     }
+    val isWatched: Boolean
+        get() = (playedPercentage ?: 0f) >= 0.9f
 
     companion object {
+        // Matches Media3 C.TIME_UNSET so PlayerService restarts playback from 0:00 if replayed.
+        const val WATCHED_POSITION: Long = Long.MIN_VALUE + 1L
+
         val sample = Video(
             id = 8,
             path = "/storage/emulated/0/Download/Avengers Endgame (2019) BluRay x264.mp4",

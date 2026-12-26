@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -34,6 +36,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -67,10 +73,12 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.anilbeesetti.nextplayer.core.common.extensions.isTelevision
+import dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService
 import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
 import dev.anilbeesetti.nextplayer.core.model.MediaLayoutMode
 import dev.anilbeesetti.nextplayer.core.model.MediaTitleGroup
 import dev.anilbeesetti.nextplayer.core.model.TitleEpisode
+import dev.anilbeesetti.nextplayer.core.model.TitleSeason
 import dev.anilbeesetti.nextplayer.core.model.TmdbMediaType
 import dev.anilbeesetti.nextplayer.core.model.Video
 import dev.anilbeesetti.nextplayer.core.ui.R
@@ -83,11 +91,41 @@ import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.plus
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedModalBlur
 import dev.anilbeesetti.nextplayer.core.ui.theme.toArtworkShape
 import dev.anilbeesetti.nextplayer.core.ui.theme.toCardShape
+import dev.anilbeesetti.nextplayer.feature.videopicker.screens.mediapicker.DeleteConfirmationDialog
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.SelectionManager
 import dev.anilbeesetti.nextplayer.feature.videopicker.state.rememberSelectionManager
+import dev.anilbeesetti.nextplayer.feature.videopicker.state.toSelectedVideo
 import java.util.Locale
+
+private const val ALL_SEASONS_KEY = "all"
+private const val UNKNOWN_SEASON_KEY = "unknown"
+
+private sealed interface HoldActionTarget {
+    val title: String
+    val videos: List<Video>
+    val isWatched: Boolean
+        get() = videos.isNotEmpty() && videos.all { it.isWatched }
+
+    data class TitleTarget(val group: MediaTitleGroup) : HoldActionTarget {
+        override val title: String get() = group.title
+        override val videos: List<Video> get() = group.videos
+    }
+
+    data class EpisodeTarget(val group: MediaTitleGroup, val episode: TitleEpisode) :
+        HoldActionTarget {
+        override val title: String get() = episode.cleanDisplayTitle(group.title)
+        override val videos: List<Video> get() = listOf(episode.video)
+    }
+
+    data class ContinueWatchingTarget(val video: Video, val titleGroup: MediaTitleGroup?) :
+        HoldActionTarget {
+        override val title: String get() = titleGroup?.title ?: video.displayName
+        override val videos: List<Video> get() = listOf(video)
+    }
+}
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -107,6 +145,8 @@ fun TitlesHomeView(
     autoFocus: Boolean = true,
     onVideoClick: (Uri) -> Unit,
     onPlayVideos: (List<Uri>) -> Unit,
+    onSetVideosWatched: (List<String>, Boolean) -> Unit = { _, _ -> },
+    onDeleteVideos: (List<Uri>, Boolean) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -114,8 +154,19 @@ fun TitlesHomeView(
     val isTv = remember { context.isTelevision }
     val glass = LocalFrostedGlass.current
 
-    var selectedSeriesGroup by remember { mutableStateOf<MediaTitleGroup?>(null) }
+    var selectedSeriesGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var actionTarget by remember { mutableStateOf<HoldActionTarget?>(null) }
+    var pendingDeleteVideos by remember { mutableStateOf<List<Video>?>(null) }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
+
+    val selectedSeriesGroup = remember(
+        selectedSeriesGroupId,
+        titleGroups,
+    ) {
+        selectedSeriesGroupId?.let { id ->
+            titleGroups.firstOrNull { it.id == id && it.episodes.isNotEmpty() }
+        }
+    }
 
     val matchedGroups = remember(titleGroups) {
         titleGroups.filter { it.isTmdbMatched || it.mediaType != TmdbMediaType.UNKNOWN }
@@ -136,8 +187,16 @@ fun TitlesHomeView(
     }
 
     val minCardWidth = if (isTv) 160.dp else 116.dp
+    val modalOpen = selectedSeriesGroup != null || actionTarget != null
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .frostedModalBlur(
+                active = modalOpen,
+                palette = glass,
+            ),
+    ) {
         val horizontalPadding = 12.dp
         val itemSpacing = 10.dp
         val availableWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(120.dp)
@@ -188,6 +247,13 @@ fun TitlesHomeView(
                         titleGroup = recentTitleGroup,
                         preferences = preferences,
                         onClick = { onVideoClick(recentlyPlayedVideo.uriString.toUri()) },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            actionTarget = HoldActionTarget.ContinueWatchingTarget(
+                                video = recentlyPlayedVideo,
+                                titleGroup = recentTitleGroup,
+                            )
+                        },
                     )
                 }
             }
@@ -198,9 +264,9 @@ fun TitlesHomeView(
                     span = { GridItemSpan(maxLineSpan) },
                 ) {
                     ListSectionTitle(
-                        text = "${stringResource(
-                            R.string.tmdb_library_titles,
-                        )} (${matchedGroups.size})",
+                        text = "${
+                            stringResource(R.string.tmdb_library_titles)
+                        } (${matchedGroups.size})",
                         contentPadding = PaddingValues(
                             start = 4.dp,
                             top = 8.dp,
@@ -228,14 +294,18 @@ fun TitlesHomeView(
                         haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
                         group.videos.forEach { selectionManager.toggleVideoSelection(it) }
                     } else if (group.isSeries && group.episodes.size > 1) {
-                        selectedSeriesGroup = group
+                        selectedSeriesGroupId = group.id
                     } else {
                         onVideoClick(group.primaryVideo.uriString.toUri())
                     }
                 }
                 val handleLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    group.videos.forEach { selectionManager.toggleVideoSelection(it) }
+                    if (selectionManager.isInSelectionMode) {
+                        group.videos.forEach { selectionManager.toggleVideoSelection(it) }
+                    } else {
+                        actionTarget = HoldActionTarget.TitleTarget(group = group)
+                    }
                 }
 
                 if (preferences.mediaLayoutMode == MediaLayoutMode.GRID) {
@@ -277,9 +347,9 @@ fun TitlesHomeView(
                     span = { GridItemSpan(maxLineSpan) },
                 ) {
                     ListSectionTitle(
-                        text = "${stringResource(
-                            R.string.tmdb_other_videos,
-                        )} (${otherGroups.size})",
+                        text = "${
+                            stringResource(R.string.tmdb_other_videos)
+                        } (${otherGroups.size})",
                         contentPadding = PaddingValues(
                             start = 4.dp,
                             top = 12.dp,
@@ -310,7 +380,11 @@ fun TitlesHomeView(
                     }
                     val handleLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        group.videos.forEach { selectionManager.toggleVideoSelection(it) }
+                        if (selectionManager.isInSelectionMode) {
+                            group.videos.forEach { selectionManager.toggleVideoSelection(it) }
+                        } else {
+                            actionTarget = HoldActionTarget.TitleTarget(group = group)
+                        }
                     }
 
                     if (preferences.mediaLayoutMode == MediaLayoutMode.GRID) {
@@ -352,27 +426,241 @@ fun TitlesHomeView(
     selectedSeriesGroup?.let { group ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
-            onDismissRequest = { selectedSeriesGroup = null },
+            onDismissRequest = { selectedSeriesGroupId = null },
             sheetState = sheetState,
             containerColor = if (glass.isEnabled) {
-                glass.strongGlass
+                glass.modalGlass
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             TitleSeriesSheetContent(
                 group = group,
+                recentlyPlayedVideo = recentlyPlayedVideo,
+                preferences = preferences,
                 onPlayEpisode = { video ->
-                    selectedSeriesGroup = null
+                    selectedSeriesGroupId = null
                     onVideoClick(video.uriString.toUri())
                 },
-                onPlayAll = {
-                    val uris = group.videos.map { it.uriString.toUri() }
-                    selectedSeriesGroup = null
+                onPlayVideos = { videos ->
+                    val uris = videos.map { it.uriString.toUri() }
+                    selectedSeriesGroupId = null
                     onPlayVideos(uris)
+                },
+                onLongClickEpisode = { episode ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    actionTarget = HoldActionTarget.EpisodeTarget(
+                        group = group,
+                        episode = episode,
+                    )
                 },
             )
         }
+    }
+
+    actionTarget?.let { target ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { actionTarget = null },
+            sheetState = sheetState,
+            containerColor = if (glass.isEnabled) {
+                glass.modalGlass
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            TitleItemActionSheet(
+                target = target,
+                onPlay = {
+                    actionTarget = null
+                    if (target.videos.size == 1) {
+                        onVideoClick(target.videos.first().uriString.toUri())
+                    } else {
+                        onPlayVideos(target.videos.map { it.uriString.toUri() })
+                    }
+                },
+                onToggleWatched = {
+                    val uris = target.videos.map { it.uriString }
+                    val newWatched = !target.isWatched
+                    actionTarget = null
+                    onSetVideosWatched(
+                        uris,
+                        newWatched,
+                    )
+                },
+                onDelete = {
+                    val videosToDelete = target.videos
+                    actionTarget = null
+                    pendingDeleteVideos = videosToDelete
+                },
+                onSelectMultiple = if (target is HoldActionTarget.TitleTarget) {
+                    {
+                        actionTarget = null
+                        target.group.videos.forEach { selectionManager.selectVideo(it) }
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+    }
+
+    pendingDeleteVideos?.let { videosToDelete ->
+        DeleteConfirmationDialog(
+            selectionItems = videosToDelete.map { it.toSelectedVideo() }.toSet(),
+            trashSupported = MediaOperationsService.supportsTrash(),
+            onConfirm = { permanently ->
+                pendingDeleteVideos = null
+                onDeleteVideos(
+                    videosToDelete.map { it.uriString.toUri() },
+                    permanently,
+                )
+            },
+            onCancel = { pendingDeleteVideos = null },
+        )
+    }
+}
+
+@Composable
+private fun TitleItemActionSheet(
+    target: HoldActionTarget,
+    onPlay: () -> Unit,
+    onToggleWatched: () -> Unit,
+    onDelete: () -> Unit,
+    onSelectMultiple: (() -> Unit)?,
+) {
+    val subtitle = when (target) {
+        is HoldActionTarget.TitleTarget -> buildMetadataLine(target.group)
+
+        is HoldActionTarget.EpisodeTarget -> listOfNotNull(
+            target.episode.episodeCode,
+            target.episode.video.formattedDuration.takeIf { it.isNotBlank() },
+        ).joinToString(separator = " • ")
+
+        is HoldActionTarget.ContinueWatchingTarget -> listOfNotNull(
+            target.titleGroup?.episodes
+                ?.firstOrNull { it.video.uriString == target.video.uriString }
+                ?.episodeCode,
+            target.video.formattedDuration.takeIf { it.isNotBlank() },
+        ).joinToString(separator = " • ")
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                horizontal = 16.dp,
+                vertical = 8.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = 4.dp,
+                vertical = 4.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = target.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+        ActionSheetRow(
+            icon = if (target.isWatched) NextIcons.CheckBoxOutline else NextIcons.CheckBox,
+            label = stringResource(
+                if (target.isWatched) R.string.mark_as_unwatched else R.string.mark_as_watched,
+            ),
+            tint = MaterialTheme.colorScheme.primary,
+            onClick = onToggleWatched,
+        )
+        ActionSheetRow(
+            icon = NextIcons.Delete,
+            label = stringResource(R.string.delete),
+            tint = MaterialTheme.colorScheme.error,
+            onClick = onDelete,
+        )
+        ActionSheetRow(
+            icon = NextIcons.Play,
+            label = stringResource(R.string.play),
+            tint = MaterialTheme.colorScheme.onSurface,
+            onClick = onPlay,
+        )
+        if (onSelectMultiple != null) {
+            ActionSheetRow(
+                icon = NextIcons.SelectAll,
+                label = stringResource(R.string.select_multiple),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = onSelectMultiple,
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun ActionSheetRow(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    val glass = LocalFrostedGlass.current
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (glass.isEnabled) {
+                    Modifier.frostedGlassSurface(
+                        shape = shape,
+                        palette = glass,
+                        borderWidth = 0.8.dp,
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = 16.dp,
+                vertical = 14.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Medium,
+            color = if (tint == MaterialTheme.colorScheme.error) {
+                tint
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
     }
 }
 
@@ -414,6 +702,7 @@ private fun TmdbSetupBanner(onConfigureClick: () -> Unit, onDismissClick: () -> 
                 text = stringResource(R.string.tmdb_setup_banner_title),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -432,23 +721,26 @@ private fun TmdbSetupBanner(onConfigureClick: () -> Unit, onDismissClick: () -> 
             Icon(
                 imageVector = NextIcons.Close,
                 contentDescription = stringResource(R.string.cancel),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueWatchingCard(
     video: Video,
     titleGroup: MediaTitleGroup?,
     preferences: ApplicationPreferences,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = preferences.titleCardShape.toCardShape()
-    val artworkShape = preferences.titleCardShape.toArtworkShape()
+    val shape = preferences.titleCardShape.toCardShape(isWide = true)
+    val artworkShape = preferences.titleCardShape.toArtworkShape(isLandscape = true)
     val displayTitle = titleGroup?.title ?: video.displayName
     val episodeTag = titleGroup?.episodes
         ?.firstOrNull { it.video.uriString == video.uriString }
@@ -469,7 +761,10 @@ private fun ContinueWatchingCard(
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 },
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -505,6 +800,7 @@ private fun ContinueWatchingCard(
                 text = displayTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -554,8 +850,8 @@ private fun TitlePosterCard(
 ) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = preferences.titleCardShape.toCardShape()
-    val artworkShape = preferences.titleCardShape.toArtworkShape()
+    val shape = preferences.titleCardShape.toCardShape(isWide = false)
+    val artworkShape = preferences.titleCardShape.toArtworkShape(isLandscape = false)
 
     Column(
         modifier = modifier
@@ -661,7 +957,24 @@ private fun TitlePosterCard(
                     )
                 }
             }
-            if (group.episodes.size > 1) {
+            if (group.isWatched) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NextIcons.Check,
+                        contentDescription = stringResource(R.string.watched),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            } else if (group.episodes.size > 1) {
                 InfoChip(
                     text = "${group.episodes.size}",
                     modifier = Modifier
@@ -671,7 +984,9 @@ private fun TitlePosterCard(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     shape = RoundedCornerShape(8.dp),
                 )
-            } else if (preferences.showDurationField &&
+            }
+            if (group.episodes.size == 1 &&
+                preferences.showDurationField &&
                 group.primaryVideo.formattedDuration.isNotBlank()
             ) {
                 InfoChip(
@@ -735,8 +1050,8 @@ private fun TitleListCard(
 ) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = preferences.titleCardShape.toCardShape()
-    val artworkShape = preferences.titleCardShape.toArtworkShape()
+    val shape = preferences.titleCardShape.toCardShape(isWide = true)
+    val artworkShape = preferences.titleCardShape.toArtworkShape(isLandscape = false)
 
     Row(
         modifier = modifier
@@ -798,6 +1113,24 @@ private fun TitleListCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (group.isWatched) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NextIcons.Check,
+                        contentDescription = stringResource(R.string.watched),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
         }
 
         Column(
@@ -844,6 +1177,7 @@ private fun TitleListCard(
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -881,10 +1215,67 @@ private fun TitleListCard(
 @Composable
 private fun TitleSeriesSheetContent(
     group: MediaTitleGroup,
+    recentlyPlayedVideo: Video?,
+    preferences: ApplicationPreferences,
     onPlayEpisode: (Video) -> Unit,
-    onPlayAll: () -> Unit,
+    onPlayVideos: (List<Video>) -> Unit,
+    onLongClickEpisode: (TitleEpisode) -> Unit,
 ) {
     val context = LocalContext.current
+    val seasons = remember(group.episodes) { group.seasons }
+    val defaultSeasonKey = remember(
+        group.id,
+        seasons,
+        recentlyPlayedVideo?.uriString,
+    ) {
+        if (seasons.size <= 1) {
+            seasons.firstOrNull()?.seasonKey() ?: ALL_SEASONS_KEY
+        } else {
+            val recentSeason = recentlyPlayedVideo?.let { recent ->
+                seasons.firstOrNull { season ->
+                    season.episodes.any { it.video.uriString == recent.uriString }
+                }
+            }
+            val firstUnwatched = seasons.firstOrNull { !it.isWatched }
+            (recentSeason ?: firstUnwatched ?: seasons.first()).seasonKey()
+        }
+    }
+    var selectedSeasonKey by rememberSaveable(group.id) { mutableStateOf(defaultSeasonKey) }
+    val activeSeasonKey = remember(
+        selectedSeasonKey,
+        seasons,
+    ) {
+        when {
+            seasons.size <= 1 -> seasons.firstOrNull()?.seasonKey() ?: ALL_SEASONS_KEY
+            selectedSeasonKey == ALL_SEASONS_KEY -> ALL_SEASONS_KEY
+            seasons.any { it.seasonKey() == selectedSeasonKey } -> selectedSeasonKey
+            else -> seasons.first().seasonKey()
+        }
+    }
+    val selectedSeason = remember(
+        seasons,
+        activeSeasonKey,
+    ) {
+        seasons.firstOrNull { it.seasonKey() == activeSeasonKey }
+    }
+    val visibleSeasons = remember(
+        seasons,
+        activeSeasonKey,
+        selectedSeason,
+    ) {
+        if (activeSeasonKey == ALL_SEASONS_KEY || selectedSeason == null) {
+            seasons
+        } else {
+            listOf(selectedSeason)
+        }
+    }
+    val playVideos = remember(
+        visibleSeasons,
+        group.videos,
+    ) {
+        if (visibleSeasons.size == 1) visibleSeasons.first().videos else group.videos
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -903,7 +1294,7 @@ private fun TitleSeriesSheetContent(
                 modifier = Modifier
                     .width(76.dp)
                     .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(preferences.titleCardShape.toArtworkShape(isLandscape = false))
                     .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
             ) {
                 AsyncImage(
@@ -924,6 +1315,7 @@ private fun TitleSeriesSheetContent(
                     text = group.title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -946,7 +1338,7 @@ private fun TitleSeriesSheetContent(
         }
 
         Button(
-            onClick = onPlayAll,
+            onClick = { onPlayVideos(playVideos) },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(
@@ -955,39 +1347,163 @@ private fun TitleSeriesSheetContent(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = stringResource(R.string.play_all))
+            Text(
+                text = stringResource(
+                    if (seasons.size > 1 && selectedSeason != null) {
+                        R.string.tmdb_play_season
+                    } else {
+                        R.string.play_all
+                    },
+                ),
+            )
         }
 
-        Text(
-            text = stringResource(R.string.tmdb_episodes),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold,
-        )
+        if (seasons.size > 1) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(
+                    items = seasons,
+                    key = { it.seasonKey() },
+                ) { season ->
+                    val key = season.seasonKey()
+                    FilterChip(
+                        selected = activeSeasonKey == key,
+                        onClick = { selectedSeasonKey = key },
+                        label = {
+                            Text(
+                                text = season.displayLabel(),
+                                color = if (activeSeasonKey == key) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = activeSeasonKey == key,
+                            selectedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                }
+                item(key = ALL_SEASONS_KEY) {
+                    FilterChip(
+                        selected = activeSeasonKey == ALL_SEASONS_KEY,
+                        onClick = { selectedSeasonKey = ALL_SEASONS_KEY },
+                        label = {
+                            Text(
+                                text = stringResource(R.string.tmdb_all_seasons),
+                                color = if (activeSeasonKey == ALL_SEASONS_KEY) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                        },
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = activeSeasonKey == ALL_SEASONS_KEY,
+                            selectedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                }
+            }
+        }
 
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 460.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            items(
-                items = group.episodes,
-                key = { it.video.uriString },
-            ) { episode ->
-                EpisodeRow(
-                    episode = episode,
-                    onClick = { onPlayEpisode(episode.video) },
-                )
+            visibleSeasons.forEach { season ->
+                item(key = "header_${season.seasonKey()}") {
+                    SeasonSectionHeader(
+                        season = season,
+                        showProgress = preferences.showPlayedProgress,
+                    )
+                }
+                items(
+                    items = season.episodes,
+                    key = { it.video.uriString },
+                ) { episode ->
+                    EpisodeRow(
+                        showTitle = group.title,
+                        episode = episode,
+                        preferences = preferences,
+                        onClick = { onPlayEpisode(episode.video) },
+                        onLongClick = { onLongClickEpisode(episode) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun EpisodeRow(episode: TitleEpisode, onClick: () -> Unit) {
+private fun SeasonSectionHeader(season: TitleSeason, showProgress: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                top = 4.dp,
+                bottom = 2.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = season.displayLabel(),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = pluralStringResource(
+                    R.plurals.tmdb_episode_count,
+                    season.episodes.size,
+                    season.episodes.size,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (showProgress && (season.playedPercentage ?: 0f) > 0f) {
+            UnderTitleProgressBar(progress = season.playedPercentage ?: 0f)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EpisodeRow(
+    showTitle: String,
+    episode: TitleEpisode,
+    preferences: ApplicationPreferences,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val context = LocalContext.current
     val glass = LocalFrostedGlass.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = preferences.titleCardShape.toCardShape(isWide = true)
+    val artworkShape = preferences.titleCardShape.toArtworkShape(isLandscape = true)
+    val badgeText = episode.episodeNumber?.let { "E%02d".format(it) } ?: episode.episodeCode
+    val cleanTitle = remember(
+        episode.video.uriString,
+        episode.episodeTitle,
+        episode.video.displayName,
+        showTitle,
+    ) {
+        episode.cleanDisplayTitle(showTitle = showTitle)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -996,6 +1512,7 @@ private fun EpisodeRow(episode: TitleEpisode, onClick: () -> Unit) {
                     Modifier.frostedGlassSurface(
                         shape = shape,
                         palette = glass,
+                        borderWidth = 0.8.dp,
                     )
                 } else {
                     Modifier
@@ -1003,16 +1520,19 @@ private fun EpisodeRow(episode: TitleEpisode, onClick: () -> Unit) {
                         .background(MaterialTheme.colorScheme.surfaceContainer)
                 },
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
-                .width(88.dp)
+                .width(92.dp)
                 .aspectRatio(16f / 10f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(artworkShape)
                 .background(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         ) {
             AsyncImage(
@@ -1024,33 +1544,52 @@ private fun EpisodeRow(episode: TitleEpisode, onClick: () -> Unit) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            episode.video.playedPercentage?.let { progress ->
-                ProgressStrip(
-                    progress = progress,
-                    modifier = Modifier.align(Alignment.BottomCenter),
+            if (!badgeText.isNullOrBlank()) {
+                InfoChip(
+                    text = badgeText,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp),
+                    backgroundColor = Color.Black.copy(alpha = 0.7f),
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(6.dp),
                 )
             }
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val heading = listOfNotNull(
-                episode.episodeCode,
-                episode.episodeTitle ?: episode.video.displayName,
-            ).joinToString(separator = " • ")
             Text(
-                text = heading,
+                text = cleanTitle,
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (episode.video.formattedDuration.isNotBlank()) {
-                Text(
-                    text = episode.video.formattedDuration,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (preferences.showPlayedProgress) {
+                UnderTitleProgressBar(progress = episode.video.playedPercentage ?: 0f)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (episode.video.formattedDuration.isNotBlank()) {
+                    Text(
+                        text = episode.video.formattedDuration,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (episode.video.isWatched) {
+                    Icon(
+                        imageVector = NextIcons.CheckBox,
+                        contentDescription = stringResource(R.string.watched),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
         Icon(
@@ -1072,12 +1611,12 @@ private fun UnderTitleProgressBar(progress: Float, modifier: Modifier = Modifier
             .fillMaxWidth()
             .height(4.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)),
     ) {
         if (clamped > 0f) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(fraction = clamped)
+                    .fillMaxWidth(fraction = clamped.coerceAtLeast(0.03f))
                     .fillMaxHeight()
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary),
@@ -1086,32 +1625,33 @@ private fun UnderTitleProgressBar(progress: Float, modifier: Modifier = Modifier
     }
 }
 
+private fun TitleSeason.seasonKey(): String = seasonNumber?.toString() ?: UNKNOWN_SEASON_KEY
+
 @Composable
-private fun ProgressStrip(progress: Float, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .height(4.dp)
-            .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.45f)),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(
-                    fraction = progress.coerceIn(
-                        0f,
-                        1f,
-                    ),
-                )
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.primary),
-        )
-    }
+private fun TitleSeason.displayLabel(): String = when (val num = seasonNumber) {
+    null -> stringResource(R.string.tmdb_other_episodes)
+
+    0 -> stringResource(R.string.tmdb_specials_season)
+
+    else -> stringResource(
+        R.string.tmdb_season_number,
+        num,
+    )
 }
 
 @Composable
 private fun buildMetadataLine(group: MediaTitleGroup): String {
     val parts = mutableListOf<String>()
     group.releaseYear?.let { parts.add(it.toString()) }
+    if (group.distinctSeasonCount > 1) {
+        parts.add(
+            pluralStringResource(
+                R.plurals.tmdb_season_count,
+                group.distinctSeasonCount,
+                group.distinctSeasonCount,
+            ),
+        )
+    }
     when {
         group.episodes.size > 1 -> parts.add(
             pluralStringResource(

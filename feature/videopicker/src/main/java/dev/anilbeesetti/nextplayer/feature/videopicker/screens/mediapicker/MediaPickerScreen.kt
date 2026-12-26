@@ -317,6 +317,22 @@ internal fun MediaPickerScreenContent(
                                 onPlayVideos = {
                                     onAction(MediaPickerAction.OnPlayVideos(uris = it))
                                 },
+                                onSetVideosWatched = { uris, watched ->
+                                    onAction(
+                                        MediaPickerAction.SetVideosWatched(
+                                            uris = uris,
+                                            watched = watched,
+                                        ),
+                                    )
+                                },
+                                onDeleteVideos = { uris, permanently ->
+                                    onAction(
+                                        MediaPickerAction.DeleteVideos(
+                                            uris = uris,
+                                            permanently = permanently,
+                                        ),
+                                    )
+                                },
                                 onOpenSettings = {
                                     onAction(MediaPickerAction.OnSettingsClick)
                                 },

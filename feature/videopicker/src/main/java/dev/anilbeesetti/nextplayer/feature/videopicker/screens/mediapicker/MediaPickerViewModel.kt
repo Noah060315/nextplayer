@@ -153,6 +153,21 @@ class MediaPickerViewModel(
                 action.permanently,
             )
 
+            is MediaPickerAction.DeleteVideos -> deleteVideos(
+                uris = action.uris,
+                permanently = action.permanently,
+            )
+
+            is MediaPickerAction.SetVideosWatched -> setVideosWatched(
+                uris = action.uris,
+                watched = action.watched,
+            )
+
+            is MediaPickerAction.SetSelectedItemsWatched -> setSelectedItemsWatched(
+                selectedItems = action.selectionItems,
+                watched = action.watched,
+            )
+
             is MediaPickerAction.ShareSelectedItems -> shareSelectedItems(action.selectionItems)
 
             is MediaPickerAction.ShowMediaInfo -> showMediaInfo(action.video)
@@ -430,6 +445,56 @@ class MediaPickerViewModel(
             mediaOperationsService.deleteMedia(
                 uris = videoUris,
                 permanently = permanently,
+            )
+        }
+    }
+
+    private fun deleteVideos(uris: List<Uri>, permanently: Boolean) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            mediaOperationsService.deleteMedia(
+                uris = uris,
+                permanently = permanently,
+            )
+        }
+    }
+
+    private fun setVideosWatched(uris: List<String>, watched: Boolean) {
+        val uniqueUris = uris.distinct()
+        if (uniqueUris.isEmpty()) return
+        viewModelScope.launch {
+            val targetPosition = if (watched) Video.WATCHED_POSITION else 0L
+            uniqueUris.forEach { uri ->
+                mediaRepository.updateMediumPosition(
+                    uri = uri,
+                    position = targetPosition,
+                )
+            }
+            systemService.showToast(
+                text = systemService.getString(
+                    if (watched) R.string.marked_as_watched else R.string.marked_as_unwatched,
+                ),
+                Toast.LENGTH_SHORT,
+            )
+        }
+    }
+
+    private fun setSelectedItemsWatched(selectedItems: Set<SelectionItem>, watched: Boolean) {
+        viewModelScope.launch {
+            val videoUris = selectedItems.toVideos().map(Video::uriString).distinct()
+            if (videoUris.isEmpty()) return@launch
+            val targetPosition = if (watched) Video.WATCHED_POSITION else 0L
+            videoUris.forEach { uri ->
+                mediaRepository.updateMediumPosition(
+                    uri = uri,
+                    position = targetPosition,
+                )
+            }
+            systemService.showToast(
+                text = systemService.getString(
+                    if (watched) R.string.marked_as_watched else R.string.marked_as_unwatched,
+                ),
+                Toast.LENGTH_SHORT,
             )
         }
     }
@@ -731,6 +796,13 @@ sealed interface MediaPickerAction {
     data class DeleteSelectedItems(
         val selectionItems: Set<SelectionItem>,
         val permanently: Boolean = false,
+    ) : MediaPickerAction
+    data class DeleteVideos(val uris: List<Uri>, val permanently: Boolean = false) :
+        MediaPickerAction
+    data class SetVideosWatched(val uris: List<String>, val watched: Boolean) : MediaPickerAction
+    data class SetSelectedItemsWatched(
+        val selectionItems: Set<SelectionItem>,
+        val watched: Boolean,
     ) : MediaPickerAction
     data class ShareSelectedItems(val selectionItems: Set<SelectionItem>) : MediaPickerAction
     data class CopySelectedItems(val selectionItems: Set<SelectionItem>) : MediaPickerAction
