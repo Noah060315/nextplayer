@@ -15,6 +15,7 @@ import dev.anilbeesetti.nextplayer.core.common.storagePermission
 import dev.anilbeesetti.nextplayer.core.database.converter.UriListConverter
 import dev.anilbeesetti.nextplayer.core.database.dao.MediumStateDao
 import dev.anilbeesetti.nextplayer.core.database.dao.PlaylistDao
+import dev.anilbeesetti.nextplayer.core.database.dao.TmdbMetadataDao
 import dev.anilbeesetti.nextplayer.core.media.services.MediaService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,7 @@ import org.koin.core.annotation.Single
 class LocalMediaSynchronizer(
     private val mediumStateDao: MediumStateDao,
     private val playlistDao: PlaylistDao,
+    private val tmdbMetadataDao: TmdbMetadataDao,
     private val imageLoader: ImageLoader,
     private val mediaService: MediaService,
     @Named(DiQualifiers.APPLICATION_SCOPE) private val applicationScope: CoroutineScope,
@@ -70,6 +72,20 @@ class LocalMediaSynchronizer(
         if (!context.hasStoragePermission()) return@withContext
 
         playlistDao.removeMissingLocalItems(existingUris = uris)
+
+        val staleMetadataUris = tmdbMetadataDao.getAll()
+            .asSequence()
+            .map { it.uriString }
+            .filter {
+                it !in uris && ContentResolver.SCHEME_CONTENT.equals(
+                    it.toUri().scheme,
+                    ignoreCase = true,
+                )
+            }
+            .toList()
+        if (staleMetadataUris.isNotEmpty()) {
+            tmdbMetadataDao.deleteByUris(uris = staleMetadataUris)
+        }
 
         val (wantedMediaStates, unwantedMediaStates) = mediumStateDao.getAll().first().partition {
             it.uriString in uris ||

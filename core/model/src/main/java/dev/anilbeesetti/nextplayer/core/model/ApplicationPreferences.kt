@@ -9,12 +9,14 @@ data class ApplicationPreferences(
     val themeConfig: ThemeConfig = ThemeConfig.SYSTEM,
     val useHighContrastDarkTheme: Boolean = false,
     val useDynamicColors: Boolean = true,
+    val useFrostedGlass: Boolean = true,
     val markLastPlayedMedia: Boolean = true,
     val isHistoryPaused: Boolean = false,
     val includeNetworkWatchHistory: Boolean = true,
     val excludeFolders: List<String> = emptyList(),
-    val mediaViewMode: MediaViewMode = MediaViewMode.FOLDERS,
+    val mediaViewMode: MediaViewMode = MediaViewMode.TITLES,
     val mediaLayoutMode: MediaLayoutMode = MediaLayoutMode.LIST,
+    val tmdbApiKey: String = "",
 
     // Network browser
     val networkSortBy: Sort.By = Sort.By.TITLE,

@@ -35,8 +35,10 @@ class GetSortedPlaylistUseCase(
                 getSortedVideosUseCase(parent).first().filter { it.parentPath == parent }
             }
 
-            MediaViewMode.VIDEOS -> {
-                // Videos mode shows a single global list across all storage; play in that order.
+            MediaViewMode.TITLES,
+            MediaViewMode.VIDEOS,
+            -> {
+                // Global library views show all storage videos without folder navigation.
                 getSortedVideosUseCase().first()
             }
         }

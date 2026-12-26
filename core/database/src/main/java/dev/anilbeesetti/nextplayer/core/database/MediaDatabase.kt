@@ -8,11 +8,13 @@ import dev.anilbeesetti.nextplayer.core.database.dao.HiddenVideoDao
 import dev.anilbeesetti.nextplayer.core.database.dao.MediumStateDao
 import dev.anilbeesetti.nextplayer.core.database.dao.NetworkConnectionDao
 import dev.anilbeesetti.nextplayer.core.database.dao.PlaylistDao
+import dev.anilbeesetti.nextplayer.core.database.dao.TmdbMetadataDao
 import dev.anilbeesetti.nextplayer.core.database.entities.HiddenVideoEntity
 import dev.anilbeesetti.nextplayer.core.database.entities.MediumStateEntity
 import dev.anilbeesetti.nextplayer.core.database.entities.NetworkConnectionEntity
 import dev.anilbeesetti.nextplayer.core.database.entities.PlaylistEntity
 import dev.anilbeesetti.nextplayer.core.database.entities.PlaylistItemEntity
+import dev.anilbeesetti.nextplayer.core.database.entities.TmdbMetadataEntity
 
 @Database(
     entities = [
@@ -21,8 +23,9 @@ import dev.anilbeesetti.nextplayer.core.database.entities.PlaylistItemEntity
         NetworkConnectionEntity::class,
         PlaylistEntity::class,
         PlaylistItemEntity::class,
+        TmdbMetadataEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class MediaDatabase : RoomDatabase() {
@@ -34,6 +37,8 @@ abstract class MediaDatabase : RoomDatabase() {
     abstract fun networkConnectionDao(): NetworkConnectionDao
 
     abstract fun playlistDao(): PlaylistDao
+
+    abstract fun tmdbMetadataDao(): TmdbMetadataDao
 
     companion object {
         const val DATABASE_NAME = "media_db"
@@ -464,6 +469,42 @@ abstract class MediaDatabase : RoomDatabase() {
                 db.execSQL(
                     sql = "CREATE UNIQUE INDEX `index_playlist_item_playlist_id_position` " +
                         "ON `playlist_item` (`playlist_id`, `position`)",
+                )
+            }
+        }
+
+        val MIGRATION_14_15 = object : Migration(
+            14,
+            15,
+        ) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    sql = """
+                    CREATE TABLE IF NOT EXISTS `tmdb_metadata` (
+                        `uri` TEXT NOT NULL,
+                        `parsed_title` TEXT NOT NULL,
+                        `parsed_year` INTEGER,
+                        `season_number` INTEGER,
+                        `episode_number` INTEGER,
+                        `media_type` TEXT NOT NULL,
+                        `tmdb_id` INTEGER,
+                        `title` TEXT NOT NULL,
+                        `overview` TEXT,
+                        `poster_url` TEXT,
+                        `backdrop_url` TEXT,
+                        `release_year` INTEGER,
+                        `rating` REAL,
+                        `episode_title` TEXT,
+                        `source_modified` INTEGER NOT NULL,
+                        `last_synced_at` INTEGER NOT NULL,
+                        `synced_with_tmdb_key` INTEGER NOT NULL,
+                        PRIMARY KEY(`uri`)
+                    )
+                    """,
+                )
+                db.execSQL(
+                    sql = "CREATE INDEX IF NOT EXISTS `index_tmdb_metadata_tmdb_id` " +
+                        "ON `tmdb_metadata` (`tmdb_id`)",
                 )
             }
         }
