@@ -79,11 +79,26 @@ class VideoThumbnailDecoder(
                     srcWidth = cachedWidth,
                     srcHeight = cachedHeight,
                 )
-                val sampledBitmap = file.inputStream().use { BitmapFactory.decodeStream(it) }
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                    inSampleSize = computeInSampleSize(
+                        srcWidth = cachedWidth,
+                        srcHeight = cachedHeight,
+                        reqWidth = dstSize.width.pxOrElse { cachedWidth },
+                        reqHeight = dstSize.height.pxOrElse { cachedHeight },
+                    )
+                }
+                val sampledBitmap = file.inputStream().use {
+                    BitmapFactory.decodeStream(
+                        it,
+                        null,
+                        decodeOpts,
+                    )
+                } ?: throw IllegalStateException("Failed to decode cached video thumbnail.")
                 val normalizedBitmap = normalizeBitmap(
                     inBitmap = sampledBitmap,
-                    srcWidth = cachedWidth,
-                    srcHeight = cachedHeight,
+                    srcWidth = sampledBitmap.width,
+                    srcHeight = sampledBitmap.height,
                     dstSize = dstSize,
                 )
                 return DecodeResult(
@@ -100,29 +115,45 @@ class VideoThumbnailDecoder(
             }
         }
 
-        // Cache miss OR cache insufficient: decode fresh thumbnail
+        // Cache miss OR cache insufficient: decode fresh thumbnail.
+        // Only initialize the native FFmpeg retriever lazily if Android's retriever fails.
         val rawBitmap = MediaMetadataRetriever().use { nativeRetriever ->
-            MediaThumbnailRetriever().use { ffmpegRetriever ->
+            var lazyFfmpegRetriever: MediaThumbnailRetriever? = null
+            var ffmpegInitialized = false
+
+            fun getFallbackRetriever(): MediaThumbnailRetriever? {
+                if (!ffmpegInitialized) {
+                    ffmpegInitialized = true
+                    lazyFfmpegRetriever = try {
+                        MediaThumbnailRetriever().apply { setDataSource(source = source) }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+                return lazyFfmpegRetriever
+            }
+
+            try {
                 val systemRetriever = runCatching {
                     nativeRetriever.apply { setDataSource(source = source) }
                 }.getOrNull()
-                val fallbackRetriever = try {
-                    ffmpegRetriever.setDataSource(source = source)
-                    ffmpegRetriever
-                } catch (_: IllegalArgumentException) {
-                    // Either reader can reject a source the other one supports.
-                    null
-                }
 
                 // First, try to get embedded picture (album art/metadata thumbnail)
                 val embeddedPicture =
                     runCatching { systemRetriever?.embeddedPicture }.getOrNull()
-                        ?: fallbackRetriever?.getEmbeddedPicture()
+                        ?: if (systemRetriever == null) {
+                            getFallbackRetriever()?.getEmbeddedPicture()
+                        } else {
+                            null
+                        }
                 val embeddedPictureBitmap = embeddedPicture?.let { pictureBytes ->
                     BitmapFactory.decodeByteArray(
                         pictureBytes,
                         0,
                         pictureBytes.size,
+                        BitmapFactory.Options().apply {
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        },
                     )
                 }
 
@@ -131,13 +162,13 @@ class VideoThumbnailDecoder(
                 val videoDuration = runCatching {
                     systemRetriever?.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                         ?.toLongOrNull()?.takeIf { it > 0 }
-                }.getOrNull() ?: fallbackRetriever?.durationMillis ?: 0L
+                }.getOrNull() ?: getFallbackRetriever()?.durationMillis ?: 0L
 
                 fun frameAt(timeUs: Long): Bitmap? =
                     runCatching { systemRetriever?.getFrameAtTime(timeUs) }.getOrNull()
-                        ?: fallbackRetriever?.getFrameAtTime(timeUs)
+                        ?: getFallbackRetriever()?.getFrameAtTime(timeUs)
 
-                return@use when (strategy) {
+                when (strategy) {
                     is ThumbnailStrategy.FirstFrame -> {
                         frameAt(0)
                     }
@@ -157,6 +188,8 @@ class VideoThumbnailDecoder(
                         }
                     }
                 } ?: throw IllegalStateException("Failed to get video thumbnail.")
+            } finally {
+                runCatching { lazyFfmpegRetriever?.close() }
             }
         }
 
@@ -186,6 +219,26 @@ class VideoThumbnailDecoder(
                 maxSize = options.maxBitmapSize,
             ) < 1.0,
         )
+    }
+
+    private fun computeInSampleSize(
+        srcWidth: Int,
+        srcHeight: Int,
+        reqWidth: Int,
+        reqHeight: Int,
+    ): Int {
+        var inSampleSize = 1
+        if (reqWidth <= 0 || reqHeight <= 0) return inSampleSize
+        if (srcHeight > reqHeight || srcWidth > reqWidth) {
+            val halfHeight = srcHeight / 2
+            val halfWidth = srcWidth / 2
+            while ((halfHeight / inSampleSize) >= reqHeight &&
+                (halfWidth / inSampleSize) >= reqWidth
+            ) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
     }
 
     private fun MediaMetadataRetriever.setDataSource(source: ImageSource) {
@@ -234,10 +287,15 @@ class VideoThumbnailDecoder(
         if (!options.diskCachePolicy.writeEnabled) return
         val editor = diskCache.value?.openEditor(key = diskCacheKey) ?: return
         try {
+            val format = if (SDK_INT >= 30) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                Bitmap.CompressFormat.JPEG
+            }
             editor.data.toFile().outputStream().use { output ->
                 inBitmap.compress(
-                    Bitmap.CompressFormat.JPEG,
-                    90,
+                    format,
+                    80,
                     output,
                 )
             }

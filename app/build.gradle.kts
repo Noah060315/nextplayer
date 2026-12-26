@@ -90,6 +90,11 @@ android {
     packaging {
         resources {
             excludes.add("/META-INF/{AL2.0,LGPL2.1}")
+            excludes.add("/META-INF/DEPENDENCIES")
+            excludes.add("/META-INF/LICENSE*")
+            excludes.add("/META-INF/NOTICE*")
+            excludes.add("DebugProbesKt.bin")
+            excludes.add("kotlin-tooling-metadata.json")
             // Picnic signature data from Bouncy Castle; SSH never negotiates Picnic.
             excludes.add("/org/bouncycastle/pqc/legacy/picnic/**")
         }

@@ -9,6 +9,7 @@ import dev.anilbeesetti.nextplayer.core.common.di.DiQualifiers
 import dev.anilbeesetti.nextplayer.core.data.repository.NetworkConnectionRepository
 import dev.anilbeesetti.nextplayer.core.media.network.keys.SshKeyStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
@@ -37,7 +38,7 @@ class NextPlayerApplication :
             allowOverride(override = false)
             androidContext(androidContext = this@NextPlayerApplication)
         }
-        applicationScope.launch {
+        applicationScope.launch(Dispatchers.IO) {
             runCatching {
                 initializeSshKeyStore(
                     repository = networkConnectionRepository,

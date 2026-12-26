@@ -4,6 +4,7 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import dev.anilbeesetti.nextplayer.core.common.di.DispatchersModule
@@ -65,12 +66,20 @@ class AppModule {
                 ),
             )
         }
+        .memoryCache {
+            MemoryCache.Builder()
+                .maxSizePercent(
+                    context = context,
+                    percent = 0.15,
+                )
+                .build()
+        }
         .diskCachePolicy(CachePolicy.ENABLED)
         .diskCache(
             DiskCache.Builder()
                 .fileSystem(FileSystem.SYSTEM)
                 .directory(context.filesDir.resolve(relative = "thumbnails"))
-                .maxSizePercent(percent = 1.0)
+                .maxSizeBytes(size = 64L * 1024L * 1024L)
                 .build(),
         )
         .crossfade(enable = true)
