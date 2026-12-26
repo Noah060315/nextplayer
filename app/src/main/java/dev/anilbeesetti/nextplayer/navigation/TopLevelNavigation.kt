@@ -103,6 +103,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 import dev.anilbeesetti.nextplayer.feature.more.navigation.MoreRoute
 import dev.anilbeesetti.nextplayer.feature.network.navigation.NetworkRoute
 import dev.anilbeesetti.nextplayer.feature.playlist.navigation.PlaylistListRoute
@@ -421,6 +423,7 @@ fun NextNavigationBar(
     miniPlayerFocusRequester: FocusRequester? = null,
 ) {
     val isTv = LocalContext.current.isTelevision
+    val glass = LocalFrostedGlass.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -429,7 +432,11 @@ fun NextNavigationBar(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            MaterialTheme.colorScheme.background,
+                            if (glass.isEnabled) {
+                                glass.backdropOverlay.copy(alpha = 0.65f)
+                            } else {
+                                MaterialTheme.colorScheme.background
+                            },
                         ),
                     ),
                 )
@@ -527,6 +534,7 @@ fun NavigationView(
 ) {
     val animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val boundsTransform = remember { BoundsTransform { _, _ -> animationSpec } }
+    val glass = LocalFrostedGlass.current
 
     Box(
         modifier = modifier
@@ -534,8 +542,19 @@ fun NavigationView(
                 shadowElevation = with(LocalDensity.current) { 6.dp.toPx() },
                 shape = CircleShape,
             )
-            .clip(shape = CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(
+                if (glass.isEnabled) {
+                    Modifier.frostedGlassSurface(
+                        shape = CircleShape,
+                        palette = glass,
+                        strong = true,
+                    )
+                } else {
+                    Modifier
+                        .clip(shape = CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                },
+            )
             .padding(4.dp),
     ) {
         LookaheadScope {
@@ -610,9 +629,14 @@ fun NavigationView(
 
 @Composable
 fun NextNavigationRail(state: TopLevelNavState, modifier: Modifier = Modifier) {
+    val glass = LocalFrostedGlass.current
     NavigationRail(
         modifier = modifier.fillMaxHeight(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (glass.isEnabled) {
+            glass.strongGlass
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxHeight(),

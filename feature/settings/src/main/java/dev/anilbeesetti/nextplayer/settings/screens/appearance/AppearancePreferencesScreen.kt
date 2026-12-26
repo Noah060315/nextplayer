@@ -33,6 +33,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.rememberTvListFocusRequest
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.core.ui.theme.supportsDynamicTheming
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
@@ -58,6 +59,7 @@ private fun AppearancePreferencesScreenContent(
     onAction: (AppearancePreferencesEvent) -> Unit,
 ) {
     val listFocusRequester = rememberTvListFocusRequester()
+    val glass = LocalFrostedGlass.current
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
         topBar = {
@@ -78,7 +80,11 @@ private fun AppearancePreferencesScreenContent(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = if (glass.isEnabled) {
+            androidx.compose.ui.graphics.Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -115,7 +121,7 @@ private fun AppearancePreferencesScreenContent(
                     onClick = {
                         onAction(AppearancePreferencesEvent.ToggleUseHighContrastDarkTheme)
                     },
-                    isLastItem = !supportsDynamicTheming(),
+                    isLastItem = false,
                 )
                 if (supportsDynamicTheming()) {
                     PreferenceSwitch(
@@ -124,9 +130,17 @@ private fun AppearancePreferencesScreenContent(
                         icon = NextIcons.Appearance,
                         isChecked = state.preferences.useDynamicColors,
                         onClick = { onAction(AppearancePreferencesEvent.ToggleUseDynamicColors) },
-                        isLastItem = true,
+                        isLastItem = false,
                     )
                 }
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.frosted_glass),
+                    description = stringResource(id = R.string.frosted_glass_desc),
+                    icon = NextIcons.Blur,
+                    isChecked = state.preferences.useFrostedGlass,
+                    onClick = { onAction(AppearancePreferencesEvent.ToggleUseFrostedGlass) },
+                    isLastItem = true,
+                )
             }
         }
 

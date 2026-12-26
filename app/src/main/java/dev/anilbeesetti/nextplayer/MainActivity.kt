@@ -3,7 +3,10 @@ package dev.anilbeesetti.nextplayer
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -37,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -55,6 +59,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -89,7 +94,11 @@ import dev.anilbeesetti.nextplayer.core.ui.components.LocalTopLevelBottomBarVisi
 import dev.anilbeesetti.nextplayer.core.ui.components.LocalTopLevelFabSetter
 import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
+import dev.anilbeesetti.nextplayer.core.ui.theme.FrostedWallpaperBackdrop
+import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
+import dev.anilbeesetti.nextplayer.core.ui.theme.rememberWallpaperFrostedGlass
 import dev.anilbeesetti.nextplayer.feature.player.PlaybackOverlay
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import dev.anilbeesetti.nextplayer.feature.player.service.ACTION_EXPAND_PLAYBACK
@@ -106,6 +115,7 @@ import dev.anilbeesetti.nextplayer.navigation.openPlaylist
 import dev.anilbeesetti.nextplayer.navigation.playlistNavGraph
 import dev.anilbeesetti.nextplayer.navigation.rememberTopLevelNavState
 import dev.anilbeesetti.nextplayer.navigation.settingsNavGraph
+import java.util.function.Consumer
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -175,6 +185,55 @@ class MainActivity : FragmentActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val playerPreferences by viewModel.playerPreferences.collectAsStateWithLifecycle()
             val shouldUseDarkTheme = shouldUseDarkTheme(state = state)
+            val useFrostedGlass = shouldUseFrostedGlass(state = state)
+            val density = LocalDensity.current
+
+            var isWindowBlurEnabled by remember {
+                mutableStateOf(
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        windowManager.isCrossWindowBlurEnabled,
+                )
+            }
+
+            DisposableEffect(useFrostedGlass) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && useFrostedGlass) {
+                    val listener = Consumer<Boolean> { enabled ->
+                        isWindowBlurEnabled = enabled
+                    }
+                    runCatching { windowManager.addCrossWindowBlurEnabledListener(listener) }
+                    onDispose {
+                        runCatching { windowManager.removeCrossWindowBlurEnabledListener(listener) }
+                    }
+                } else {
+                    isWindowBlurEnabled = false
+                    onDispose {}
+                }
+            }
+
+            LaunchedEffect(
+                useFrostedGlass,
+                isWindowBlurEnabled,
+                density,
+            ) {
+                if (useFrostedGlass) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                    window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val radiusPx = with(density) { 40.dp.roundToPx() }.coerceIn(
+                            24,
+                            96,
+                        )
+                        runCatching {
+                            window.setBackgroundBlurRadius(if (isWindowBlurEnabled) radiusPx else 0)
+                        }
+                    }
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        runCatching { window.setBackgroundBlurRadius(0) }
+                    }
+                }
+            }
 
             LaunchedEffect(key1 = shouldUseDarkTheme) {
                 darkSystemBars = shouldUseDarkTheme
@@ -192,123 +251,141 @@ class MainActivity : FragmentActivity() {
                 highContrastDarkTheme = shouldUseHighContrastDarkTheme(state = state),
                 dynamicColor = shouldUseDynamicTheming(state = state),
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    val navState = rememberTopLevelNavState()
+                val frostedGlass = rememberWallpaperFrostedGlass(
+                    enabled = useFrostedGlass,
+                    darkTheme = shouldUseDarkTheme,
+                    isWindowBlurActive = useFrostedGlass && isWindowBlurEnabled,
+                )
+                CompositionLocalProvider(LocalFrostedGlass provides frostedGlass) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = if (frostedGlass.isEnabled) {
+                            ComposeColor.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            FrostedWallpaperBackdrop()
+                            val navState = rememberTopLevelNavState()
 
-                    LaunchedEffect(key1 = pendingPlaylistId) {
-                        pendingPlaylistId?.let { playlistId ->
-                            navState.openPlaylist(playlistId = playlistId)
-                            pendingPlaylistId = null
-                        }
-                    }
-
-                    val mediaStack = navState.backStacks.getValue(TopLevelDestination.MEDIA.route)
-                    val playlistStack = navState.backStacks.getValue(
-                        TopLevelDestination.PLAYLISTS.route,
-                    )
-                    val networkStack = navState.backStacks.getValue(
-                        TopLevelDestination.NETWORK.route,
-                    )
-                    val moreStack = navState.backStacks.getValue(TopLevelDestination.MORE.route)
-
-                    val provider = entryProvider {
-                        mediaNavGraph(
-                            context = this@MainActivity,
-                            backStack = mediaStack,
-                        )
-                        playlistNavGraph(
-                            context = this@MainActivity,
-                            backStack = playlistStack,
-                        )
-                        networkNavGraph(
-                            context = this@MainActivity,
-                            backStack = networkStack,
-                        )
-                        moreNavGraph(
-                            context = this@MainActivity,
-                            backStack = moreStack,
-                        )
-                        settingsNavGraph(backStack = navState.currentStack)
-                    }
-
-                    val topLevelFabStates =
-                        remember { mutableStateMapOf<String, TopLevelFabState>() }
-                    var showTopLevelBottomBar by remember { mutableStateOf(value = true) }
-                    NavigationLayout(
-                        state = navState,
-                        fabStates = topLevelFabStates,
-                        showBottomBar = showTopLevelBottomBar,
-                        expansionRequest = playbackExpansionRequest,
-                        playerPreferences = playerPreferences,
-                    ) { layoutPaddingValues ->
-                        val railPadding = layoutPaddingValues.calculateStartPadding(
-                            LocalLayoutDirection.current,
-                        )
-                        val currentRailPadding = rememberUpdatedState(railPadding)
-                        val navigationInsetsDecorator = remember(navState) {
-                            NavEntryDecorator<NavKey> { entry ->
-                                val topLevel = navState.topLevelContentKeys.contains(
-                                    entry.contentKey,
-                                )
-                                // Reserve space per entry without resizing the animated display.
-                                Box(
-                                    navState.navigationTransitionModifier(entry).thenIf(
-                                        topLevel,
-                                    ) {
-                                        padding(start = currentRailPadding.value)
-                                            .consumeWindowInsets(
-                                                WindowInsets.displayCutout.only(
-                                                    WindowInsetsSides.Start,
-                                                ),
-                                            )
-                                    },
-                                ) {
-                                    entry.Content()
+                            LaunchedEffect(key1 = pendingPlaylistId) {
+                                pendingPlaylistId?.let { playlistId ->
+                                    navState.openPlaylist(playlistId = playlistId)
+                                    pendingPlaylistId = null
                                 }
                             }
-                        }
-                        CompositionLocalProvider(
-                            LocalNavigationBottomPadding provides
-                                layoutPaddingValues.calculateBottomPadding(),
-                            LocalTopLevelBottomBarVisibleSetter provides
-                                { showTopLevelBottomBar = it },
-                            LocalTopLevelFabSetter provides { key, state ->
-                                if (state == null) {
-                                    topLevelFabStates.remove(key = key)
-                                } else {
-                                    topLevelFabStates[key] = state
-                                }
-                            },
-                        ) {
-                            NavDisplay(
-                                entries = navState.rememberEntries(
-                                    entryProvider = provider,
-                                    entryDecorator = navigationInsetsDecorator,
-                                ),
-                                onBack = { navState.goBack() },
-                                transitionSpec = {
-                                    navState.navigationTransition(
-                                        initialState = initialState,
-                                        targetState = targetState,
-                                    )
-                                },
-                                popTransitionSpec = {
-                                    navState.navigationTransition(
-                                        initialState = initialState,
-                                        targetState = targetState,
-                                    )
-                                },
-                                predictivePopTransitionSpec = {
-                                    navState.navigationTransition(
-                                        initialState = initialState,
-                                        targetState = targetState,
-                                        isPredictive = true,
-                                    )
-                                },
+
+                            val mediaStack = navState.backStacks.getValue(
+                                TopLevelDestination.MEDIA.route,
                             )
+                            val playlistStack = navState.backStacks.getValue(
+                                TopLevelDestination.PLAYLISTS.route,
+                            )
+                            val networkStack = navState.backStacks.getValue(
+                                TopLevelDestination.NETWORK.route,
+                            )
+                            val moreStack = navState.backStacks.getValue(
+                                TopLevelDestination.MORE.route,
+                            )
+
+                            val provider = entryProvider {
+                                mediaNavGraph(
+                                    context = this@MainActivity,
+                                    backStack = mediaStack,
+                                )
+                                playlistNavGraph(
+                                    context = this@MainActivity,
+                                    backStack = playlistStack,
+                                )
+                                networkNavGraph(
+                                    context = this@MainActivity,
+                                    backStack = networkStack,
+                                )
+                                moreNavGraph(
+                                    context = this@MainActivity,
+                                    backStack = moreStack,
+                                )
+                                settingsNavGraph(backStack = navState.currentStack)
+                            }
+
+                            val topLevelFabStates =
+                                remember { mutableStateMapOf<String, TopLevelFabState>() }
+                            var showTopLevelBottomBar by remember { mutableStateOf(value = true) }
+                            NavigationLayout(
+                                state = navState,
+                                fabStates = topLevelFabStates,
+                                showBottomBar = showTopLevelBottomBar,
+                                expansionRequest = playbackExpansionRequest,
+                                playerPreferences = playerPreferences,
+                            ) { layoutPaddingValues ->
+                                val railPadding = layoutPaddingValues.calculateStartPadding(
+                                    LocalLayoutDirection.current,
+                                )
+                                val currentRailPadding = rememberUpdatedState(railPadding)
+                                val navigationInsetsDecorator = remember(navState) {
+                                    NavEntryDecorator<NavKey> { entry ->
+                                        val topLevel = navState.topLevelContentKeys.contains(
+                                            entry.contentKey,
+                                        )
+                                        // Reserve space per entry without resizing the animated display.
+                                        Box(
+                                            navState.navigationTransitionModifier(entry).thenIf(
+                                                topLevel,
+                                            ) {
+                                                padding(start = currentRailPadding.value)
+                                                    .consumeWindowInsets(
+                                                        WindowInsets.displayCutout.only(
+                                                            WindowInsetsSides.Start,
+                                                        ),
+                                                    )
+                                            },
+                                        ) {
+                                            entry.Content()
+                                        }
+                                    }
+                                }
+                                CompositionLocalProvider(
+                                    LocalNavigationBottomPadding provides
+                                        layoutPaddingValues.calculateBottomPadding(),
+                                    LocalTopLevelBottomBarVisibleSetter provides
+                                        { showTopLevelBottomBar = it },
+                                    LocalTopLevelFabSetter provides { key, state ->
+                                        if (state == null) {
+                                            topLevelFabStates.remove(key = key)
+                                        } else {
+                                            topLevelFabStates[key] = state
+                                        }
+                                    },
+                                ) {
+                                    NavDisplay(
+                                        entries = navState.rememberEntries(
+                                            entryProvider = provider,
+                                            entryDecorator = navigationInsetsDecorator,
+                                        ),
+                                        onBack = { navState.goBack() },
+                                        transitionSpec = {
+                                            navState.navigationTransition(
+                                                initialState = initialState,
+                                                targetState = targetState,
+                                            )
+                                        },
+                                        popTransitionSpec = {
+                                            navState.navigationTransition(
+                                                initialState = initialState,
+                                                targetState = targetState,
+                                            )
+                                        },
+                                        predictivePopTransitionSpec = {
+                                            navState.navigationTransition(
+                                                initialState = initialState,
+                                                targetState = targetState,
+                                                isPredictive = true,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -426,7 +503,7 @@ fun NavigationLayout(
                     }
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = frostedScaffoldContainerColor(),
             contentWindowInsets = WindowInsets(0.dp),
             content = {
                 Box(
@@ -540,6 +617,12 @@ fun shouldUseHighContrastDarkTheme(state: MainActivityUiState): Boolean = when (
 fun shouldUseDynamicTheming(state: MainActivityUiState): Boolean = when (state) {
     MainActivityUiState.Loading -> false
     is MainActivityUiState.Success -> state.preferences.useDynamicColors
+}
+
+@Composable
+fun shouldUseFrostedGlass(state: MainActivityUiState): Boolean = when (state) {
+    MainActivityUiState.Loading -> true
+    is MainActivityUiState.Success -> state.preferences.useFrostedGlass
 }
 
 private val NavigationShadowHeadroom = 16.dp

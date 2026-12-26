@@ -107,8 +107,9 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
     ) { scaffoldPadding ->
+        val glass = dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -119,7 +120,13 @@ internal fun NetworkScreenContent(state: NetworkUiState, onAction: (NetworkActio
                         topEnd = 24.dp,
                     ),
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(
+                    if (glass.isEnabled) {
+                        glass.containerGlass
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                ),
         ) {
             LazyColumn(
                 modifier = Modifier

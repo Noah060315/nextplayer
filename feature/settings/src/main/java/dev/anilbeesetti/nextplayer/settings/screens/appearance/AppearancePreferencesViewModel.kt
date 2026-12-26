@@ -51,6 +51,8 @@ class AppearancePreferencesViewModel(
 
             is AppearancePreferencesEvent.ToggleUseHighContrastDarkTheme ->
                 toggleUseHighContrastDarkTheme()
+
+            is AppearancePreferencesEvent.ToggleUseFrostedGlass -> toggleUseFrostedGlass()
         }
     }
 
@@ -95,6 +97,14 @@ class AppearancePreferencesViewModel(
             }
         }
     }
+
+    private fun toggleUseFrostedGlass() {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(useFrostedGlass = !it.useFrostedGlass)
+            }
+        }
+    }
 }
 
 @Stable
@@ -111,6 +121,7 @@ sealed interface AppearancePreferencesEvent {
     data class UpdateThemeConfig(val themeConfig: ThemeConfig) : AppearancePreferencesEvent
     data object ToggleUseDynamicColors : AppearancePreferencesEvent
     data object ToggleUseHighContrastDarkTheme : AppearancePreferencesEvent
+    data object ToggleUseFrostedGlass : AppearancePreferencesEvent
 }
 
 sealed interface AppearancePreferenceDialog {

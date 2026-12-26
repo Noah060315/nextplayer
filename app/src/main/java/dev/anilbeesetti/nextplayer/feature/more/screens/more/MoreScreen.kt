@@ -91,8 +91,9 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                 fontWeight = FontWeight.Bold,
             )
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor(),
     ) { scaffoldPadding ->
+        val glass = dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass.current
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -103,7 +104,13 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                         topEnd = 24.dp,
                     ),
                 )
-                .background(MaterialTheme.colorScheme.background),
+                .background(
+                    if (glass.isEnabled) {
+                        glass.containerGlass
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
+                ),
         ) {
             Column(
                 modifier = Modifier
