@@ -429,16 +429,12 @@ fun NextNavigationBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .thenIf(condition = !showFabOnly) {
+            .thenIf(condition = !showFabOnly && !glass.isEnabled) {
                 background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            if (glass.isEnabled) {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
-                            } else {
-                                MaterialTheme.colorScheme.background
-                            },
+                            MaterialTheme.colorScheme.background,
                         ),
                     ),
                 )
@@ -578,7 +574,21 @@ fun NavigationView(
                                     boundsTransform = boundsTransform,
                                 )
                                 .clip(shape = CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                                .then(
+                                    if (glass.isEnabled) {
+                                        Modifier
+                                            .background(Color.White.copy(alpha = 0.20f))
+                                            .border(
+                                                width = 1.dp,
+                                                color = glass.borderHighlight,
+                                                shape = CircleShape,
+                                            )
+                                    } else {
+                                        Modifier.background(
+                                            MaterialTheme.colorScheme.secondaryContainer,
+                                        )
+                                    },
+                                ),
                         )
                     }
                 }
@@ -617,7 +627,11 @@ fun NavigationView(
                         ) {
                             CompositionLocalProvider(
                                 value = LocalContentColor provides if (isSelected) {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                    if (glass.isEnabled) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    }
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },

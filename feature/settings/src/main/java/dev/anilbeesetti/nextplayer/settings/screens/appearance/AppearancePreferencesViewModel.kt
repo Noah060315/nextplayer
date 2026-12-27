@@ -63,6 +63,9 @@ class AppearancePreferencesViewModel(
             is AppearancePreferencesEvent.UpdateFrostedGlassLook ->
                 updateFrostedGlassLook(action.value)
 
+            is AppearancePreferencesEvent.UpdateFrostedGlassBackgroundPath ->
+                updateFrostedGlassBackgroundPath(action.path)
+
             is AppearancePreferencesEvent.UpdateTitleCardShape ->
                 updateTitleCardShape(action.shape)
         }
@@ -157,6 +160,14 @@ class AppearancePreferencesViewModel(
         }
     }
 
+    private fun updateFrostedGlassBackgroundPath(path: String) {
+        viewModelScope.launch {
+            preferencesRepository.updateApplicationPreferences {
+                it.copy(frostedGlassBackgroundPath = path)
+            }
+        }
+    }
+
     private fun updateTitleCardShape(shape: dev.anilbeesetti.nextplayer.core.model.TitleCardShape) {
         viewModelScope.launch {
             preferencesRepository.updateApplicationPreferences {
@@ -184,6 +195,7 @@ sealed interface AppearancePreferencesEvent {
     data class UpdateFrostedGlassTransparency(val value: Float) : AppearancePreferencesEvent
     data class UpdateFrostedGlassBlurIntensity(val value: Float) : AppearancePreferencesEvent
     data class UpdateFrostedGlassLook(val value: Float) : AppearancePreferencesEvent
+    data class UpdateFrostedGlassBackgroundPath(val path: String) : AppearancePreferencesEvent
     data class UpdateTitleCardShape(
         val shape: dev.anilbeesetti.nextplayer.core.model.TitleCardShape,
     ) : AppearancePreferencesEvent

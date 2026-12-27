@@ -3,11 +3,8 @@ package dev.anilbeesetti.nextplayer.crash
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -39,11 +36,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +46,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -83,7 +77,6 @@ import dev.anilbeesetti.nextplayer.shouldUseHighContrastDarkTheme
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
-import java.util.function.Consumer
 import kotlin.getValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -117,130 +110,7 @@ class CrashActivity : ComponentActivity() {
                 ?: ApplicationPreferences.DEFAULT_FROSTED_GLASS_BLUR_INTENSITY
             val glassLook = glassPrefs?.frostedGlassLook
                 ?: ApplicationPreferences.DEFAULT_FROSTED_GLASS_LOOK
-            val density = LocalDensity.current
-
-            var isWindowBlurEnabled by remember {
-                mutableStateOf(
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        runCatching { windowManager.isCrossWindowBlurEnabled }.getOrDefault(false),
-                )
-            }
-
-            DisposableEffect(useFrostedGlass) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && useFrostedGlass) {
-                    val listener = Consumer<Boolean> { enabled ->
-                        isWindowBlurEnabled = enabled
-                    }
-                    val decorView = window.decorView
-                    var registered = false
-                    fun register() {
-                        if (!registered) {
-                            registered = runCatching {
-                                windowManager.addCrossWindowBlurEnabledListener(listener)
-                                isWindowBlurEnabled = runCatching {
-                                    windowManager.isCrossWindowBlurEnabled
-                                }.getOrDefault(false)
-                                true
-                            }.getOrDefault(false)
-                        }
-                    }
-                    fun unregister() {
-                        if (registered) {
-                            runCatching {
-                                windowManager.removeCrossWindowBlurEnabledListener(listener)
-                            }
-                            registered = false
-                        }
-                    }
-                    val attachListener = object : View.OnAttachStateChangeListener {
-                        override fun onViewAttachedToWindow(v: View) = register()
-                        override fun onViewDetachedFromWindow(v: View) = unregister()
-                    }
-                    if (decorView.isAttachedToWindow) {
-                        register()
-                    }
-                    decorView.addOnAttachStateChangeListener(attachListener)
-                    onDispose {
-                        decorView.removeOnAttachStateChangeListener(attachListener)
-                        unregister()
-                    }
-                } else {
-                    isWindowBlurEnabled = false
-                    onDispose {}
-                }
-            }
-
-            LaunchedEffect(
-                useFrostedGlass,
-                isWindowBlurEnabled,
-                glassBlurIntensity,
-                shouldUseDarkTheme,
-                density,
-            ) {
-                if (useFrostedGlass) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val targetDp = (
-                            glassBlurIntensity.coerceIn(
-                                0f,
-                                1f,
-                            ) * 56f
-                            ).dp
-                        val radiusPx = with(density) { targetDp.roundToPx() }.coerceIn(
-                            0,
-                            150,
-                        )
-                        val activeRadius = if (isWindowBlurEnabled) radiusPx else 0
-                        if (activeRadius > 0) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        } else {
-                            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        }
-                        val bgAlpha = if (activeRadius > 0) 14 else 1
-                        val bgColor = if (shouldUseDarkTheme) {
-                            Color.argb(
-                                bgAlpha,
-                                0x0F,
-                                0x14,
-                                0x1A,
-                            )
-                        } else {
-                            Color.argb(
-                                bgAlpha,
-                                0xF4,
-                                0xF7,
-                                0xFC,
-                            )
-                        }
-                        window.setBackgroundDrawable(ColorDrawable(bgColor))
-                        runCatching {
-                            window.setBackgroundBlurRadius(activeRadius)
-                            window.attributes = window.attributes.apply {
-                                blurBehindRadius = activeRadius
-                            }
-                        }
-                    } else {
-                        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                    }
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                        runCatching {
-                            window.setBackgroundBlurRadius(0)
-                            window.attributes = window.attributes.apply {
-                                blurBehindRadius = 0
-                            }
-                        }
-                    }
-                    val opaqueColor = if (shouldUseDarkTheme) {
-                        0xFF141318.toInt()
-                    } else {
-                        0xFFF5F5F7.toInt()
-                    }
-                    window.setBackgroundDrawable(ColorDrawable(opaqueColor))
-                }
-            }
+            val glassBackgroundPath = glassPrefs?.frostedGlassBackgroundPath.orEmpty()
 
             LaunchedEffect(key1 = shouldUseDarkTheme) {
                 enableEdgeToEdge(
@@ -265,10 +135,11 @@ class CrashActivity : ComponentActivity() {
                 val frostedGlass = rememberWallpaperFrostedGlass(
                     enabled = useFrostedGlass,
                     darkTheme = shouldUseDarkTheme,
-                    isWindowBlurActive = useFrostedGlass && isWindowBlurEnabled,
                     transparency = glassTransparency,
                     blurIntensity = glassBlurIntensity,
                     glassLook = glassLook,
+                    backgroundImagePath = glassBackgroundPath,
+                    enableBackdropCapture = true,
                 )
                 CompositionLocalProvider(LocalFrostedGlass provides frostedGlass) {
                     Surface(

@@ -39,6 +39,7 @@ fun NextDialog(
                     Modifier.frostedGlassSurface(
                         shape = AlertDialogDefaults.shape,
                         palette = glass,
+                        chrome = true,
                         fillOverride = glass.modalGlass,
                     )
                 } else {

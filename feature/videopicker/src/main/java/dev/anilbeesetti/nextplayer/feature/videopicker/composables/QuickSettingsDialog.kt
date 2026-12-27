@@ -1,5 +1,8 @@
 package dev.anilbeesetti.nextplayer.feature.videopicker.composables
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,10 +31,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,8 +50,10 @@ import dev.anilbeesetti.nextplayer.core.ui.components.DoneButton
 import dev.anilbeesetti.nextplayer.core.ui.components.MediaLayoutAndSortSettings
 import dev.anilbeesetti.nextplayer.core.ui.components.NextDialog
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.FrostedBackgroundStorage
 import dev.anilbeesetti.nextplayer.feature.videopicker.extensions.name
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @OptIn(
     ExperimentalLayoutApi::class,
@@ -60,6 +67,24 @@ fun QuickSettingsDialog(
 ) {
     val initialPreferences = remember { applicationPreferences }
     var preferences by remember { mutableStateOf(value = applicationPreferences) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                FrostedBackgroundStorage.importBackgroundImage(
+                    context,
+                    uri,
+                )?.let { path ->
+                    val updated = preferences.copy(frostedGlassBackgroundPath = path)
+                    preferences = updated
+                    updatePreferences(updated)
+                }
+            }
+        }
+    }
     val cancelChanges = {
         if (preferences != initialPreferences) {
             updatePreferences(initialPreferences)
@@ -149,6 +174,60 @@ fun QuickSettingsDialog(
                     },
                 )
                 if (preferences.useFrostedGlass) {
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = preferences.frostedGlassBackgroundPath.isNotBlank(),
+                            onClick = {
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                    ),
+                                )
+                            },
+                            label = {
+                                Text(text = stringResource(R.string.frosted_glass_choose_picture))
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = NextIcons.Image,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                )
+                            },
+                        )
+                        if (preferences.frostedGlassBackgroundPath.isNotBlank()) {
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    scope.launch {
+                                        FrostedBackgroundStorage.clearBackgroundImages(context)
+                                        val updated = preferences.copy(
+                                            frostedGlassBackgroundPath = "",
+                                        )
+                                        preferences = updated
+                                        updatePreferences(updated)
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.frosted_glass_reset_picture),
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                },
+                            )
+                        }
+                    }
                     GlassAdjustmentBar(
                         label = stringResource(id = R.string.frosted_glass_transparency),
                         value = preferences.frostedGlassTransparency,

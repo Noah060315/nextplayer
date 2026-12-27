@@ -680,12 +680,18 @@
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
     </plurals>
-    <string name="frosted_glass">Frosted glass wallpaper</string>
-    <string name="frosted_glass_desc">Blend clear frosted surfaces with your live system wallpaper</string>
+    <string name="frosted_glass">Frosted glass</string>
+    <string name="frosted_glass_desc">GPU-blurred frosted glass over your chosen background picture</string>
     <string name="frosted_glass_transparency">Transparency</string>
-    <string name="frosted_glass_intensity">Frost intensity</string>
+    <string name="frosted_glass_intensity">Blur strength</string>
     <string name="frosted_glass_look">Glass look</string>
     <string name="frosted_glass_controls">Frosted glass</string>
+    <string name="frosted_glass_background_picture">Background picture</string>
+    <string name="frosted_glass_background_custom">Custom picture selected</string>
+    <string name="frosted_glass_background_default">Default glowing backdrop</string>
+    <string name="frosted_glass_choose_picture">Choose picture</string>
+    <string name="frosted_glass_reset_picture">Reset to default</string>
+    <string name="frosted_glass_reset_picture_desc">Remove custom picture and use the built-in glowing backdrop</string>
     <string name="title_shape">Title shape</string>
     <string name="title_shape_rounded">Rounded</string>
     <string name="title_shape_squircle">Pill</string>

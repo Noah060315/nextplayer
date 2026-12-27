@@ -13,6 +13,7 @@ data class ApplicationPreferences(
     val frostedGlassTransparency: Float = DEFAULT_FROSTED_GLASS_TRANSPARENCY,
     val frostedGlassBlurIntensity: Float = DEFAULT_FROSTED_GLASS_BLUR_INTENSITY,
     val frostedGlassLook: Float = DEFAULT_FROSTED_GLASS_LOOK,
+    val frostedGlassBackgroundPath: String = "",
     val titleCardShape: TitleCardShape = TitleCardShape.ROUNDED,
     val markLastPlayedMedia: Boolean = true,
     val isHistoryPaused: Boolean = false,

@@ -1,5 +1,8 @@
 package dev.anilbeesetti.nextplayer.settings.screens.appearance
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -39,6 +44,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusDown
 import dev.anilbeesetti.nextplayer.core.ui.components.tvListFocus
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
+import dev.anilbeesetti.nextplayer.core.ui.theme.FrostedBackgroundStorage
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedPageContainer
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedScaffoldContainerColor
@@ -46,6 +52,7 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.supportsDynamicTheming
 import dev.anilbeesetti.nextplayer.settings.composables.OptionsDialog
 import dev.anilbeesetti.nextplayer.settings.extensions.name
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppearancePreferencesScreen(viewModel: AppearancePreferencesViewModel) {
@@ -67,6 +74,22 @@ private fun AppearancePreferencesScreenContent(
     onAction: (AppearancePreferencesEvent) -> Unit,
 ) {
     val listFocusRequester = rememberTvListFocusRequester()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                FrostedBackgroundStorage.importBackgroundImage(
+                    context,
+                    uri,
+                )?.let { path ->
+                    onAction(AppearancePreferencesEvent.UpdateFrostedGlassBackgroundPath(path))
+                }
+            }
+        }
+    }
     Scaffold(
         contentWindowInsets = playbackScreenInsets(),
         topBar = {
@@ -174,6 +197,48 @@ private fun AppearancePreferencesScreenContent(
                         isLastItem = !state.preferences.useFrostedGlass,
                     )
                     if (state.preferences.useFrostedGlass) {
+                        val hasCustomBackground =
+                            state.preferences.frostedGlassBackgroundPath.isNotBlank()
+                        ClickablePreferenceItem(
+                            title = stringResource(id = R.string.frosted_glass_background_picture),
+                            description = stringResource(
+                                id = if (hasCustomBackground) {
+                                    R.string.frosted_glass_background_custom
+                                } else {
+                                    R.string.frosted_glass_background_default
+                                },
+                            ),
+                            icon = NextIcons.Image,
+                            onClick = {
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                    ),
+                                )
+                            },
+                            isFirstItem = false,
+                            isLastItem = false,
+                        )
+                        if (hasCustomBackground) {
+                            ClickablePreferenceItem(
+                                title = stringResource(id = R.string.frosted_glass_reset_picture),
+                                description = stringResource(
+                                    id = R.string.frosted_glass_reset_picture_desc,
+                                ),
+                                icon = NextIcons.Close,
+                                onClick = {
+                                    scope.launch {
+                                        FrostedBackgroundStorage.clearBackgroundImages(context)
+                                        onAction(
+                                            AppearancePreferencesEvent
+                                                .UpdateFrostedGlassBackgroundPath(""),
+                                        )
+                                    }
+                                },
+                                isFirstItem = false,
+                                isLastItem = false,
+                            )
+                        }
                         PreferenceSlider(
                             title = stringResource(id = R.string.frosted_glass_transparency),
                             description = "${

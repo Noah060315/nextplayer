@@ -7,8 +7,5 @@
         <item name="postSplashScreenTheme">@style/Theme.NextPlayer</item>
     </style>
 
-    <style name="Theme.NextPlayer" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar">
-        <item name="android:windowShowWallpaper">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-    </style>
+    <style name="Theme.NextPlayer" parent="Theme.Material3.DynamicColors.DayNight.NoActionBar" />
 </resources>
