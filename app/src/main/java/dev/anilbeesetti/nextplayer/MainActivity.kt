@@ -232,6 +232,13 @@ class MainActivity : FragmentActivity() {
                             FrostedWallpaperBackdrop()
                             val navState = rememberTopLevelNavState()
 
+                            LaunchedEffect(
+                                navState.selectedIndex,
+                                navState.currentStack.size,
+                            ) {
+                                frostedGlass.blurState?.notifyChromeContentChanged()
+                            }
+
                             LaunchedEffect(key1 = pendingPlaylistId) {
                                 pendingPlaylistId?.let { playlistId ->
                                     navState.openPlaylist(playlistId = playlistId)

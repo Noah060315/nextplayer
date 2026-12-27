@@ -21,20 +21,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -44,14 +39,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.anilbeesetti.nextplayer.core.model.ApplicationPreferences
 import dev.anilbeesetti.nextplayer.core.model.TitleCardShape
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 import kotlin.math.max
 
@@ -79,12 +66,11 @@ data class FrostedGlassPalette(
     val borderSecondary: Color = Color.Transparent,
     val wallpaperAccent: Color = Color.Transparent,
     val frostGrainAlpha: Float = 0f,
-    val backdropHazeState: HazeState? = null,
-    val chromeHazeState: HazeState? = null,
-    val cardBlurStyle: HazeBlurStyle? = null,
-    val strongBlurStyle: HazeBlurStyle? = null,
-    val chromeBlurStyle: HazeBlurStyle? = null,
-    val modalBlurStyle: HazeBlurStyle? = null,
+    val blurState: OneUiBlurState? = null,
+    val cardBlurStyle: OneUiBlurStyle? = null,
+    val strongBlurStyle: OneUiBlurStyle? = null,
+    val chromeBlurStyle: OneUiBlurStyle? = null,
+    val modalBlurStyle: OneUiBlurStyle? = null,
 ) {
     companion object {
         val Disabled = FrostedGlassPalette()
@@ -96,45 +82,14 @@ val LocalFrostedGlass = compositionLocalOf { FrostedGlassPalette.Disabled }
 private val DefaultAuroraTeal = Color(0xFF22A6B3)
 private val DefaultAuroraViolet = Color(0xFF6C5CE7)
 private val DefaultAuroraCoral = Color(0xFFE17055)
-private val DarkBackdropBase = Color(0xFF091124)
-private val LightBackdropBase = Color(0xFFEAF0FA)
-private val DarkBlurBackground = Color(0xFF0A1020)
-private val LightBlurBackground = Color(0xFFF2F6FC)
-
-private val cachedFrostGrainBitmap: ImageBitmap by lazy {
-    val size = 64
-    val pixels = IntArray(size * size)
-    var seed = 0x5EED1234
-    for (i in pixels.indices) {
-        seed = seed * 1664525 + 1013904223
-        val v = (seed ushr 24) and 0xFF
-        pixels[i] = (255 shl 24) or (v shl 16) or (v shl 8) or v
-    }
-    android.graphics.Bitmap.createBitmap(
-        pixels,
-        size,
-        size,
-        android.graphics.Bitmap.Config.ARGB_8888,
-    ).asImageBitmap()
-}
-
-private val cachedFrostGrainBrush: ShaderBrush by lazy {
-    ShaderBrush(
-        ImageShader(
-            image = cachedFrostGrainBitmap,
-            tileModeX = TileMode.Repeated,
-            tileModeY = TileMode.Repeated,
-        ),
-    )
-}
 
 /**
- * Builds the frosted glass palette and shared Haze 2.2 GPU blur styles driven by either the user's
+ * Builds the frosted glass palette and One UI GPU blur styles driven by either the user's
  * selected background picture or the built-in glowing atmospheric backdrop.
  *
  * - [transparency]: 0f (milky frosted) .. 1f (ultra-clear acrylic glass)
- * - [blurIntensity]: 0f (crisp/unblurred) .. 1f (deep GPU blur & soft backdrop haze)
- * - [glassLook]: 0f (subtle flat tint) .. 1f (pronounced specular sheen, grain & rim bevel)
+ * - [blurIntensity]: 0f (crisp/unblurred) .. 1f (deep One UI GPU blur)
+ * - [glassLook]: 0f (subtle flat tint) .. 1f (pronounced One UI saturation, sheen & rim bevel)
  */
 @Composable
 fun rememberWallpaperFrostedGlass(
@@ -163,8 +118,7 @@ fun rememberWallpaperFrostedGlass(
 
     if (!enabled) return FrostedGlassPalette.Disabled
 
-    val backdropHazeState = if (enableBackdropCapture) rememberHazeState() else null
-    val chromeHazeState = if (enableBackdropCapture) rememberHazeState() else null
+    val blurState = if (enableBackdropCapture) rememberOneUiBlurState() else null
 
     val clampedTransparency = transparency.coerceIn(
         0f,
@@ -185,12 +139,11 @@ fun rememberWallpaperFrostedGlass(
         colorScheme.primary,
         0.35f,
     )
-    val wallSecondary =
-        extracted.secondary ?: lerp(
-            DefaultAuroraViolet,
-            colorScheme.secondary,
-            0.35f,
-        )
+    val wallSecondary = extracted.secondary ?: lerp(
+        DefaultAuroraViolet,
+        colorScheme.secondary,
+        0.35f,
+    )
     val wallTertiary = extracted.tertiary ?: lerp(
         DefaultAuroraCoral,
         colorScheme.tertiary,
@@ -222,79 +175,74 @@ fun rememberWallpaperFrostedGlass(
         fraction = if (darkTheme) tintMix * 0.35f else tintMix * 0.18f,
     )
 
-    val backdropBlurDp = (clampedIntensity * 14f).dp
+    // Keep the chosen background picture crisp behind cards so One UI blur pops inside glass panes.
+    val backdropBlurDp = 0.dp
     val backdropAlpha = if (darkTheme) {
-        (0.18f + 0.26f * opacityScale).coerceIn(
-            0.14f,
-            0.48f,
+        (0.14f + 0.22f * opacityScale).coerceIn(
+            0.10f,
+            0.38f,
         )
     } else {
-        (0.26f + 0.28f * opacityScale).coerceIn(
-            0.20f,
-            0.58f,
+        (0.18f + 0.24f * opacityScale).coerceIn(
+            0.14f,
+            0.44f,
         )
     }
     val cardAlpha = if (darkTheme) {
-        (0.12f + 0.34f * opacityScale).coerceIn(
+        (0.10f + 0.36f * opacityScale).coerceIn(
             0.08f,
-            0.56f,
+            0.48f,
         )
     } else {
-        (0.26f + 0.38f * opacityScale).coerceIn(
-            0.20f,
-            0.70f,
+        (0.22f + 0.38f * opacityScale).coerceIn(
+            0.18f,
+            0.64f,
         )
     }
     val strongAlpha = if (darkTheme) {
-        (0.18f + 0.36f * opacityScale).coerceIn(
-            0.14f,
-            0.64f,
+        (0.16f + 0.36f * opacityScale).coerceIn(
+            0.12f,
+            0.56f,
         )
     } else {
-        (0.38f + 0.36f * opacityScale).coerceIn(
-            0.30f,
-            0.78f,
+        (0.30f + 0.36f * opacityScale).coerceIn(
+            0.24f,
+            0.70f,
         )
     }
     val chromeAlpha = if (darkTheme) {
-        (0.22f + 0.34f * opacityScale).coerceIn(
-            0.18f,
-            0.66f,
+        (0.20f + 0.34f * opacityScale).coerceIn(
+            0.16f,
+            0.58f,
         )
     } else {
-        (0.42f + 0.34f * opacityScale).coerceIn(
-            0.34f,
-            0.80f,
+        (0.34f + 0.34f * opacityScale).coerceIn(
+            0.28f,
+            0.72f,
         )
     }
     val topBarAlpha = if (darkTheme) {
-        (0.36f + 0.28f * opacityScale).coerceIn(
-            0.32f,
-            0.72f,
+        (0.30f + 0.28f * opacityScale).coerceIn(
+            0.26f,
+            0.64f,
         )
     } else {
-        (0.54f + 0.26f * opacityScale).coerceIn(
-            0.48f,
-            0.84f,
+        (0.46f + 0.26f * opacityScale).coerceIn(
+            0.40f,
+            0.76f,
         )
     }
     val modalAlpha = if (darkTheme) {
-        (0.50f + 0.28f * opacityScale).coerceIn(
-            0.42f,
-            0.84f,
+        (0.42f + 0.28f * opacityScale).coerceIn(
+            0.36f,
+            0.74f,
         )
     } else {
-        (0.64f + 0.22f * opacityScale).coerceIn(
-            0.56f,
-            0.88f,
+        (0.56f + 0.24f * opacityScale).coerceIn(
+            0.48f,
+            0.82f,
         )
     }
-
-    val frostGrainAlpha = (0.014f + 0.032f * clampedIntensity + 0.014f * clampedLook)
-        .coerceIn(
-            0.012f,
-            0.06f,
-        )
 
     val scrimBase = if (darkTheme) Color(0xFF070C18) else Color(0xFFF3F6FC)
     val targetBackdropOverlay = scrimBase.copy(alpha = backdropAlpha)
@@ -410,78 +358,80 @@ fun rememberWallpaperFrostedGlass(
         label = "glass_accent",
     )
 
-    val hazeNoise = (0.03f + clampedLook * 0.12f + clampedIntensity * 0.04f).coerceIn(
-        0f,
-        0.22f,
-    )
-    val hazeBackgroundColor = if (darkTheme) DarkBlurBackground else LightBlurBackground
-    val cardBlurRadius = (8f + clampedIntensity * 26f).dp
-    val strongBlurRadius = (12f + clampedIntensity * 28f).dp
-    val chromeBlurRadius = (14f + clampedIntensity * 30f).dp
-    val modalBlurRadius = (18f + clampedIntensity * 30f).dp
-
     val cardBlurStyle = remember(
         cardBase,
         cardAlpha,
         darkTheme,
-        cardBlurRadius,
-        hazeNoise,
-        hazeBackgroundColor,
+        clampedTransparency,
+        clampedIntensity,
+        clampedLook,
     ) {
-        buildBlurStyle(
-            radius = cardBlurRadius,
-            noise = hazeNoise,
-            backgroundColor = hazeBackgroundColor,
-            tintColor = cardBase.copy(alpha = cardAlpha),
-            fallbackColor = cardBase.copy(alpha = 0.72f),
+        OneUiBlurSpec.resolveStyle(
+            tier = OneUiSurfaceTier.CARD,
+            darkTheme = darkTheme,
+            transparency = clampedTransparency,
+            blurIntensity = clampedIntensity,
+            glassLook = clampedLook,
+            baseTint = cardBase,
+            tintAlpha = cardAlpha,
+            fallbackAlpha = if (darkTheme) 0.72f else 0.78f,
         )
     }
     val strongBlurStyle = remember(
         strongBase,
         strongAlpha,
         darkTheme,
-        strongBlurRadius,
-        hazeNoise,
-        hazeBackgroundColor,
+        clampedTransparency,
+        clampedIntensity,
+        clampedLook,
     ) {
-        buildBlurStyle(
-            radius = strongBlurRadius,
-            noise = hazeNoise,
-            backgroundColor = hazeBackgroundColor,
-            tintColor = strongBase.copy(alpha = strongAlpha),
-            fallbackColor = strongBase.copy(alpha = 0.78f),
+        OneUiBlurSpec.resolveStyle(
+            tier = OneUiSurfaceTier.STRONG,
+            darkTheme = darkTheme,
+            transparency = clampedTransparency,
+            blurIntensity = clampedIntensity,
+            glassLook = clampedLook,
+            baseTint = strongBase,
+            tintAlpha = strongAlpha,
+            fallbackAlpha = if (darkTheme) 0.78f else 0.84f,
         )
     }
     val chromeBlurStyle = remember(
         chromeBase,
         chromeAlpha,
         darkTheme,
-        chromeBlurRadius,
-        hazeNoise,
-        hazeBackgroundColor,
+        clampedTransparency,
+        clampedIntensity,
+        clampedLook,
     ) {
-        buildBlurStyle(
-            radius = chromeBlurRadius,
-            noise = hazeNoise,
-            backgroundColor = hazeBackgroundColor,
-            tintColor = chromeBase.copy(alpha = chromeAlpha),
-            fallbackColor = chromeBase.copy(alpha = 0.82f),
+        OneUiBlurSpec.resolveStyle(
+            tier = OneUiSurfaceTier.CHROME,
+            darkTheme = darkTheme,
+            transparency = clampedTransparency,
+            blurIntensity = clampedIntensity,
+            glassLook = clampedLook,
+            baseTint = chromeBase,
+            tintAlpha = chromeAlpha,
+            fallbackAlpha = if (darkTheme) 0.82f else 0.86f,
         )
     }
     val modalBlurStyle = remember(
         modalBase,
         modalAlpha,
         darkTheme,
-        modalBlurRadius,
-        hazeNoise,
-        hazeBackgroundColor,
+        clampedTransparency,
+        clampedIntensity,
+        clampedLook,
     ) {
-        buildBlurStyle(
-            radius = modalBlurRadius,
-            noise = hazeNoise,
-            backgroundColor = hazeBackgroundColor,
-            tintColor = modalBase.copy(alpha = modalAlpha),
-            fallbackColor = modalBase.copy(alpha = 0.88f),
+        OneUiBlurSpec.resolveStyle(
+            tier = OneUiSurfaceTier.MODAL,
+            darkTheme = darkTheme,
+            transparency = clampedTransparency,
+            blurIntensity = clampedIntensity,
+            glassLook = clampedLook,
+            baseTint = modalBase,
+            tintAlpha = modalAlpha,
+            fallbackAlpha = if (darkTheme) 0.88f else 0.90f,
         )
     }
 
@@ -507,9 +457,8 @@ fun rememberWallpaperFrostedGlass(
         borderHighlight = borderHighlight,
         borderSecondary = borderSecondary,
         wallpaperAccent = accent,
-        frostGrainAlpha = frostGrainAlpha,
-        backdropHazeState = backdropHazeState,
-        chromeHazeState = chromeHazeState,
+        frostGrainAlpha = 0f,
+        blurState = blurState,
         cardBlurStyle = cardBlurStyle,
         strongBlurStyle = strongBlurStyle,
         chromeBlurStyle = chromeBlurStyle,
@@ -517,57 +466,36 @@ fun rememberWallpaperFrostedGlass(
     )
 }
 
-private fun buildBlurStyle(
-    radius: Dp,
-    noise: Float,
-    backgroundColor: Color,
-    tintColor: Color,
-    fallbackColor: Color,
-): HazeBlurStyle = HazeBlurStyle {
-    blurRadius(radius)
-    noiseFactor(noise)
-    backgroundColor(backgroundColor)
-    colorEffects(listOf(HazeColorEffect.tint(tintColor)))
-    fallbackColorEffect(HazeColorEffect.tint(fallbackColor))
-}
-
 /**
- * Registers the backdrop layer as a Haze GPU blur source for both normal cards and chrome overlays.
+ * Registers the backdrop layer as the One UI GPU blur source for cards and chrome overlays.
  */
 fun Modifier.frostedBackdropSource(palette: FrostedGlassPalette): Modifier {
     if (!palette.isEnabled) return this
-    var result = this
-    palette.backdropHazeState?.let { state ->
-        result = result.hazeSource(
-            state = state,
-            zIndex = 0f,
-        )
-    }
-    palette.chromeHazeState?.let { state ->
-        result = result.hazeSource(
-            state = state,
-            zIndex = 0f,
-        )
-    }
-    return result
-}
-
-/**
- * Registers foreground scrolling content as a higher z-index Haze GPU blur source so floating
- * navigation bars, rails, and dialogs blur both the backdrop and content behind them.
- */
-fun Modifier.frostedChromeContentSource(palette: FrostedGlassPalette): Modifier {
-    if (!palette.isEnabled) return this
-    val chromeState = palette.chromeHazeState ?: return this
-    return this.hazeSource(
-        state = chromeState,
-        zIndex = 1f,
+    val state = palette.blurState ?: return this
+    return this.oneUiBlurSource(
+        state = state,
+        slot = OneUiBlurSourceSlot.BACKDROP,
     )
 }
 
 /**
- * Renders either the user's chosen background picture (softly GPU-blurred on Android 12+) or the
- * built-in glowing multi-orb atmospheric backdrop, registered as the Haze GPU blur source.
+ * Registers foreground scrolling content as a higher-layer One UI GPU blur source so floating
+ * navigation bars and rails blur both the backdrop and content behind them.
+ */
+fun Modifier.frostedChromeContentSource(palette: FrostedGlassPalette): Modifier {
+    if (!palette.isEnabled) return this
+    val state = palette.blurState ?: return this
+    return this
+        .nestedScroll(state.chromeNestedScrollConnection)
+        .oneUiBlurSource(
+            state = state,
+            slot = OneUiBlurSourceSlot.CHROME,
+        )
+}
+
+/**
+ * Renders either the user's chosen background picture (kept crisp so One UI blur pops inside
+ * glass surfaces) or the built-in glowing multi-orb atmospheric backdrop.
  */
 @Composable
 fun FrostedWallpaperBackdrop(
@@ -584,6 +512,13 @@ fun FrostedWallpaperBackdrop(
     }
     val isDark = MaterialTheme.colorScheme.background.let {
         (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
+    }
+
+    LaunchedEffect(
+        palette.backgroundImagePath,
+        isDark,
+    ) {
+        palette.blurState?.notifyBackdropChanged()
     }
 
     Box(
@@ -606,23 +541,12 @@ fun FrostedWallpaperBackdrop(
                 model = imageRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                            palette.backdropBlurDp > 0.dp
-                        ) {
-                            Modifier.blur(
-                                radius = palette.backdropBlurDp,
-                                edgeTreatment = BlurredEdgeTreatment.Rectangle,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    ),
+                onSuccess = { palette.blurState?.notifyBackdropChanged() },
+                onError = { palette.blurState?.notifyBackdropChanged() },
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            val baseColor = if (isDark) DarkBackdropBase else LightBackdropBase
+            val baseColor = if (isDark) OneUiDarkBackdropBase else OneUiLightBackdropBase
             val orbAlpha = if (isDark) 0.56f else 0.34f
             Box(
                 modifier = Modifier
@@ -709,8 +633,8 @@ fun FrostedWallpaperBackdrop(
 }
 
 /**
- * Renders an optical frosted glass panel backed by real Haze GPU backdrop blur when a [HazeState]
- * is active, with a crisp top bevel highlight and specular rim border.
+ * Renders an optical One UI frosted glass panel backed by GPU RenderEffect/AGSL blur when a
+ * [OneUiBlurState] is active, with a crisp diagonal specular rim border.
  */
 fun Modifier.frostedGlassSurface(
     shape: Shape,
@@ -722,12 +646,7 @@ fun Modifier.frostedGlassSurface(
 ): Modifier = if (palette.isEnabled) {
     val isModalOverride = fillOverride != null && fillOverride == palette.modalGlass
     val useChrome = chrome || isModalOverride
-    val targetHazeState = if (useChrome) {
-        palette.chromeHazeState ?: palette.backdropHazeState
-    } else {
-        palette.backdropHazeState
-    }
-    val targetBlurStyle = when {
+    val targetStyle = when {
         isModalOverride -> palette.modalBlurStyle
         chrome -> palette.chromeBlurStyle
         strong -> palette.strongBlurStyle
@@ -750,33 +669,20 @@ fun Modifier.frostedGlassSurface(
         Modifier
     }
 
-    if (targetHazeState != null && targetBlurStyle != null) {
+    val blurState = palette.blurState
+    if (blurState != null && targetStyle != null) {
         this
             .clip(shape)
-            .hazeBlur(
-                input = HazeInput.Sources(targetHazeState),
-                style = targetBlurStyle,
-                performanceMode = HazePerformanceMode.Default,
-            )
-            .then(
-                if (fillOverride != null && !isModalOverride) {
-                    Modifier.background(fillOverride.copy(alpha = fillOverride.alpha * 0.45f))
+            .oneUiBlurSurface(
+                state = blurState,
+                style = targetStyle,
+                useChrome = useChrome,
+                extraTintOverlay = if (fillOverride != null && !isModalOverride) {
+                    fillOverride.copy(alpha = fillOverride.alpha * 0.45f)
                 } else {
-                    Modifier
+                    null
                 },
             )
-            .drawBehind {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            palette.sheenTopLeft.copy(alpha = palette.sheenTopLeft.alpha * 0.55f),
-                            Color.Transparent,
-                        ),
-                        startY = 0f,
-                        endY = (size.height * 0.22f).coerceAtLeast(1f),
-                    ),
-                )
-            }
             .then(specularBorder)
     } else {
         val fillColor = fillOverride ?: when {
@@ -784,7 +690,6 @@ fun Modifier.frostedGlassSurface(
             strong -> palette.strongGlass
             else -> palette.cardGlass
         }
-        val grainBrush = cachedFrostGrainBrush
         this
             .clip(shape)
             .background(fillColor)
@@ -796,15 +701,9 @@ fun Modifier.frostedGlassSurface(
                             Color.Transparent,
                         ),
                         startY = 0f,
-                        endY = (size.height * 0.26f).coerceAtLeast(1f),
+                        endY = (size.height * 0.34f).coerceAtLeast(1f),
                     ),
                 )
-                if (palette.frostGrainAlpha > 0f) {
-                    drawRect(
-                        brush = grainBrush,
-                        alpha = palette.frostGrainAlpha * 0.85f,
-                    )
-                }
             }
             .then(specularBorder)
     }

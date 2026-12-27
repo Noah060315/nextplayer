@@ -681,7 +681,7 @@
         <item quantity="other">%d episodes</item>
     </plurals>
     <string name="frosted_glass">Frosted glass</string>
-    <string name="frosted_glass_desc">GPU-blurred frosted glass over your chosen background picture</string>
+    <string name="frosted_glass_desc">One UI blur renderer over your chosen background picture</string>
     <string name="frosted_glass_transparency">Transparency</string>
     <string name="frosted_glass_intensity">Blur strength</string>
     <string name="frosted_glass_look">Glass look</string>

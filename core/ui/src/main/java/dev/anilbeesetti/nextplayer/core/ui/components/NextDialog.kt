@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import dev.anilbeesetti.nextplayer.core.ui.theme.ApplyOneUiDialogWindowBlur
 import dev.anilbeesetti.nextplayer.core.ui.theme.LocalFrostedGlass
 import dev.anilbeesetti.nextplayer.core.ui.theme.frostedGlassSurface
 
@@ -30,7 +31,15 @@ fun NextDialog(
     val glass = LocalFrostedGlass.current
 
     AlertDialog(
-        title = title,
+        title = {
+            if (glass.isEnabled) {
+                ApplyOneUiDialogWindowBlur(
+                    palette = glass,
+                    cornerRadiusDp = 28.dp,
+                )
+            }
+            title()
+        },
         text = { Column { content() } },
         modifier = modifier
             .widthIn(max = configuration.screenWidthDp.dp - NextDialogDefaults.dialogMargin * 2)
